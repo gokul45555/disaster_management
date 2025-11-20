@@ -1,0 +1,54 @@
+================================================================================
+FIRESTORE SECURITY RULES FOR DISASTER MANAGEMENT APP
+Copy these rules into your Firebase Console → Firestore → Rules tab
+================================================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Allow all authenticated users to read/write SOS alerts
+    match /sos_alerts/{document=**} {
+      allow create, read, update, delete: if request.auth != null;
+    }
+    
+    // Allow all authenticated users to read/write volunteers data
+    match /volunteers/{document=**} {
+      allow create, read, update, delete: if request.auth != null;
+    }
+    
+    // Allow all authenticated users to read/write tasks
+    match /tasks/{document=**} {
+      allow create, read, update, delete: if request.auth != null;
+    }
+    
+    // Catch-all: deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+================================================================================
+HOW TO APPLY THESE RULES:
+================================================================================
+
+1. Go to Firebase Console → https://console.firebase.google.com/
+2. Select your project: "disaster-management-c2bbc"
+3. Click "Firestore Database" (left sidebar)
+4. Click "Rules" tab (top)
+5. Clear all existing rules
+6. Paste the above rules (starting from 'rules_version = '2';')
+7. Click "Publish"
+
+IMPORTANT: After publishing, wait 1-2 minutes for rules to propagate!
+
+================================================================================
+COLLECTIONS THAT WILL BE CREATED:
+================================================================================
+
+✓ sos_alerts   — SOS alerts from users (sent via sos.js → storeSOSAlert)
+✓ volunteers   — Volunteer records (created by admin via firebase-volunteers.js)
+✓ tasks        — Tasks assigned to volunteers (created via firebase-tasks.js)
+
+All data will auto-sync in real-time across admin dashboard and volunteer pages!

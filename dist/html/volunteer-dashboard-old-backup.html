@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Disaster Relief Volunteer Panel</title>
+
+  <!-- Shared design tokens -->
+  <link rel="stylesheet" href="../style/common.css">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
+
+  <style>
+    /* Volunteer dashboard — modern top navbar + content layout */
+    :root {
+      --bg-1: #0f2027;
+      --bg-2: #102542;
+      --accent-start: #00c6ff;
+      --accent-end: #0072ff;
+      --muted: #9fb2c6;
+      --glass: rgba(255,255,255,0.04);
+      --card-shadow: 0 8px 30px rgba(2,6,23,0.6);
+      --radius: 12px;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Poppins,Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;color:#e6f0f6;background:linear-gradient(135deg,var(--bg-1),var(--bg-2));-webkit-font-smoothing:antialiased}
+
+    /* Main app layout: topbar + main content */
+    .app {
+      display:flex;
+      flex-direction:column;
+      height:100vh;
+    }
+
+    /* Top navbar — horizontal, clean, modern */
+    header.topbar {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding:12px 20px;
+      background:linear-gradient(90deg,rgba(0,198,255,0.06),rgba(0,114,255,0.03));
+      border-bottom:1px solid rgba(0,198,255,0.1);
+      box-shadow:0 4px 12px rgba(2,6,23,0.4);
+      backdrop-filter:blur(8px);
+      flex-wrap:wrap;
+      z-index:100;
+    }
+
+    .topbar .title { font-weight:700; font-size:16px; color:var(--accent-start) }
+    .topbar .top-left { display:flex; gap:12px; align-items:center; flex:1; min-width:200px }
+    .topbar .top-actions { display:flex; gap:10px; align-items:center }
+
+    /* Hide old sidebar */
+    .sidebar { display:none }
+
+    /* Nav buttons in topbar */
+    .nav {
+      display:flex;
+      flex-direction:row;
+      gap:8px;
+      align-items:center;
+      margin:0;
+      padding:0;
+      flex-wrap:wrap;
+      order:3;
+      width:100%;
+    }
+
+    .nav button {
+      background:linear-gradient(90deg,var(--accent-start),var(--accent-end));
+      color:#021428;
+      border:0;
+      padding:8px 12px;
+      border-radius:8px;
+      font-weight:600;
+      cursor:pointer;
+      font-size:12px;
+      transition:transform 0.14s ease, box-shadow 0.14s ease;
+      white-space:nowrap;
+    }
+
+    .nav button:hover { transform:translateY(-2px); box-shadow:0 8px 16px rgba(0,110,200,0.2) }
+
+    /* Profile in topbar */
+    .profile-mini { display:flex; align-items:center; gap:8px; padding:6px 10px }
+    .avatar { width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg,#223,#556); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px }
+    .pinfo { font-size:12px; min-width:120px }
+    .pinfo > div:first-child { font-weight:600; color:#fff }
+    .small-muted { color:var(--muted); font-size:11px }
+
+    /* Main content area */
+    .main {
+      flex:1;
+      display:flex;
+      flex-direction:column;
+      overflow:auto;
+      padding:14px;
+      gap:12px;
+    }
+
+    /* Cards */
+    .card {
+      background:var(--glass);
+      border-radius:var(--radius);
+      padding:12px;
+      box-shadow:var(--card-shadow);
+      backdrop-filter:blur(8px);
+    }
+
+    /* Grids */
+    .top-grid {
+      display:grid;
+      grid-template-columns:1fr 380px;
+      gap:12px;
+    }
+
+    .bottom-grid {
+      display:grid;
+      grid-template-columns:1fr 380px;
+      gap:12px;
+    }
+
+    /* Map */
+    #map { width:100%; height:100%; border-radius:8px; overflow:hidden; min-height:300px }
+
+    /* Metrics & summary */
+    .summary { display:flex; flex-direction:column; gap:10px }
+    .metric { display:flex; justify-content:space-between; padding:10px; border-radius:8px; background:rgba(255,255,255,0.02) }
+    .metric h3 { margin:0; font-size:16px }
+    .metric p { margin:0; color:var(--muted); font-size:11px }
+
+    /* Alerts list */
+    .alerts-list { display:flex; flex-direction:column; gap:8px; max-height:280px; overflow:auto }
+    .alert-item {
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      padding:8px;
+      border-radius:8px;
+      background:rgba(255,255,255,0.02);
+      align-items:flex-start;
+    }
+    .alert-left { flex:1 }
+    .tag { font-size:10px; padding:4px 6px; border-radius:6px; color:#fff; font-weight:600 }
+
+    .sev-high { background:linear-gradient(90deg,#ff7a7a,#ff4d4d) }
+    .sev-med { background:linear-gradient(90deg,#ffb86b,#ff8a4d) }
+    .sev-low { background:linear-gradient(90deg,#6fe7b8,#3ccf9a) }
+
+    .alert-actions { display:flex; gap:6px; flex-wrap:wrap }
+
+    .btn { padding:6px 10px; border-radius:6px; border:0; cursor:pointer; color:#fff; font-size:11px; font-weight:600 }
+    .btn-primary { background:linear-gradient(90deg,var(--accent-start),var(--accent-end)) }
+    .btn-rescue { background:linear-gradient(90deg,#ff7a7a,#ff4d4d) }
+
+    .icon-btn { background:var(--glass); border:0; padding:8px; border-radius:8px; cursor:pointer; color:var(--accent-start); transition:background 0.2s ease }
+    .icon-btn:hover { background:rgba(0,198,255,0.1) }
+
+    /* Tables */
+    .table-wrap { max-height:240px; overflow:auto }
+    table { width:100%; border-collapse:collapse; color:#e6f0f6 }
+    th,td { padding:8px; text-align:left; border-bottom:1px solid rgba(255,255,255,0.03); font-size:12px }
+    th { font-weight:600 }
+
+    /* Notifications drawer */
+    .notif-drawer {
+      max-height:280px;
+      overflow:auto;
+    }
+    .notif-item { padding:8px; border-radius:6px; background:rgba(0,0,0,0.25); margin-bottom:6px; font-size:12px }
+
+    /* Responsive */
+    @media (max-width:1100px) {
+      header.topbar { padding:10px 14px }
+      .nav button { padding:6px 10px; font-size:11px }
+      .topbar .title { font-size:14px }
+      .top-grid, .bottom-grid { grid-template-columns:1fr }
+    }
+
+    @media (max-width:700px) {
+      header.topbar { flex-direction:column; align-items:flex-start }
+      .topbar .top-left, .topbar .top-actions { width:100% }
+      .nav { width:100%; justify-content:center }
+      .profile-mini { width:100%; justify-content:center }
+      .main { padding:10px }
+    }
+
+    @media (max-width:500px) {
+      .nav button { padding:6px 8px; font-size:10px }
+      .avatar { width:32px; height:32px; font-size:12px }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top navbar -->
+    <header class="topbar">
+      <div class="top-left">
+        <div class="title">🚨 Volunteer Panel</div>
+      </div>
+
+      <!-- Navigation buttons -->
+      <nav class="nav" role="navigation" aria-label="Main navigation">
+        <button onclick="showSection('overview')" title="Dashboard Overview">📊 Dashboard</button>
+        <button onclick="showSection('alerts')" title="Live SOS Alerts">🚨 Alerts</button>
+        <button onclick="showSection('map')" title="Map View">📍 Map</button>
+        <button onclick="showSection('tasks')" title="My Tasks">🧾 Tasks</button>
+        <button onclick="showSection('team')" title="Team">🧑‍🤝‍🧑 Team</button>
+        <button onclick="showSection('settings')" title="Settings">⚙️ Settings</button>
+        <button onclick="logout()" title="Logout">🚪 Logout</button>
+      </nav>
+
+      <!-- Profile in topbar -->
+      <div class="top-actions">
+        <button class="icon-btn" id="notifBtn" title="Notifications" onclick="toggleNotifications()">
+          🔔
+        </button>
+
+        <div class="profile-mini" aria-hidden="false">
+          <div class="avatar" id="volAvatar">V</div>
+          <div class="pinfo">
+            <div id="volNameDisplay">Volunteer</div>
+            <div class="small-muted" id="volRoleDisplay">Field</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main content area -->
+    <main class="main">
+      <!-- TOP: Map + Summary -->
+      <div class="top-grid">
+        <!-- Map (left) -->
+        <div class="card" id="mapCard" style="min-height:320px;">
+          <div id="map" style="height:100%"></div>
+        </div>
+
+        <!-- Summary cards (right) -->
+        <div class="card summary">
+          <div class="metric">
+            <div>
+              <h3 id="statAlerts">0</h3>
+              <p>Active Alerts</p>
+            </div>
+          </div>
+          <div class="metric">
+            <div>
+              <h3 id="statTeam">0</h3>
+              <p>Team Members</p>
+            </div>
+          </div>
+          <div class="metric">
+            <div>
+              <h3 id="statTasks">0</h3>
+              <p>My Tasks</p>
+            </div>
+          </div>
+          <div class="metric">
+            <div>
+              <h3 id="statStatus">Offline</h3>
+              <p id="statusLabel">Status</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM: Alerts + Tasks -->
+      <div class="bottom-grid">
+        <!-- Alerts list (left) -->
+        <div class="card">
+          <h4 style="margin:0 0 10px 0; color:var(--accent-start)">🚨 Live Alerts</h4>
+          <div class="alerts-list" id="alertsList">
+            <div style="padding:20px; text-align:center; color:var(--muted)">No active alerts</div>
+          </div>
+        </div>
+
+        <!-- Tasks / Notifications (right) -->
+        <div class="card">
+          <h4 style="margin:0 0 10px 0; color:var(--accent-start)">📋 Tasks & Updates</h4>
+          <div class="notif-drawer" id="notifDrawer">
+            <div style="padding:20px; text-align:center; color:var(--muted)">No updates</div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Leaflet -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // Initialize map
+    let map, volunteerMarker;
+    const alertMarkers = {};
+
+    function initMap() {
+      map = L.map('map').setView([13.0827, 80.2707], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition((pos) => {
+          const { latitude, longitude } = pos.coords;
+          volunteerMarker = L.marker([latitude, longitude], { title: 'Your Location' }).addTo(map);
+          map.setView([latitude, longitude], 13);
+        });
+      }
+    }
+
+    function showSection(section) {
+      console.log('Navigate to:', section);
+    }
+
+    function toggleNotifications() {
+      console.log('Toggle notifications');
+    }
+
+    function logout() {
+      localStorage.removeItem('userRole');
+      window.location.href = 'index.html';
+    }
+
+    // Bootstrap
+    document.addEventListener('DOMContentLoaded', () => {
+      initMap();
+      // Update volunteer profile
+      const volName = localStorage.getItem('volName') || 'Volunteer';
+      document.getElementById('volNameDisplay').textContent = volName;
+      document.getElementById('volAvatar').textContent = volName.charAt(0).toUpperCase();
+    });
+  </script>
+
+  <!-- Firebase & API -->
+  <script type="module" src="../../firebase-config.js"></script>
+  <script type="module" src="../script/lang.js"></script>
+  <script src="../../frontend-api.js"></script>
+</body>
+</html>

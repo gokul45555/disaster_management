@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Disaster Relief Volunteer Panel</title>
+
+  <link rel="stylesheet" href="../style/common.css">
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    :root{
+      --bg1:#051021; --bg2:#0f2a3d;
+      --glass: rgba(255,255,255,0.04);
+      --muted: #9fb2c6;
+      --accent: linear-gradient(90deg,#00c6ff,#0072ff);
+      --danger: #ff5c6c;
+      --ok: #48d38a;
+    }
+    *{box-sizing:border-box}
+    body,html{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial}
+    body{
+      background: linear-gradient(135deg,var(--bg1),var(--bg2));
+      color:#e6f0f6;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    /* Layout */
+    .app {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      grid-template-rows: 64px 1fr;
+      gap: 16px;
+      height: 100vh;
+      padding: 16px;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      grid-row: 1 / span 2;
+      background: var(--glass);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 8px 30px rgba(2,6,23,0.6);
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .brand { font-weight:700; font-size:18px; color:#fff; margin-bottom:6px; letter-spacing:0.3px }
+    .nav { display:flex; flex-direction:column; gap:6px; margin-top:6px }
+    .nav button { background:transparent; border:0; color:var(--muted); padding:10px 12px; text-align:left; border-radius:8px; cursor:pointer; font-size:14px }
+    .nav button:hover{ background: rgba(255,255,255,0.03); color:#fff }
+
+    .profile-mini {
+      margin-top:auto;
+      padding:12px;
+      border-radius:8px;
+      background: rgba(0,0,0,0.18);
+      display:flex; gap:10px; align-items:center;
+    }
+    .avatar { width:48px;height:48px;border-radius:50%; background: linear-gradient(135deg,#223,#556); display:flex;align-items:center;justify-content:center;font-weight:700 }
+    .pinfo { font-size:13px }
+
+    /* Topbar */
+    header.topbar {
+      grid-column: 2;
+      height:64px;
+      display:flex; align-items:center; justify-content:space-between;
+      padding: 10px 22px;
+      background: transparent;
+    }
+    .top-left { display:flex; gap:14px; align-items:center }
+    .title { font-weight:700; font-size:18px }
+    .top-actions { display:flex; gap:12px; align-items:center }
+
+    .icon-btn {
+      background:var(--glass);
+      border:0; padding:10px; border-radius:10px; cursor:pointer; color:#fff;
+      position:relative;
+    }
+    .bell-dot {
+      position:absolute; right:6px; top:6px; width:10px; height:10px; border-radius:50%; background:#ff4d4d; box-shadow:0 0 6px rgba(255,77,77,0.7); display:none;
+    }
+
+    /* Main */
+    .main {
+      grid-column: 2;
+      background: transparent;
+      display: grid;
+      grid-template-rows: 1fr 320px;
+      gap: 16px;
+    }
+
+    /* Top: cards + map */
+    .top-grid {
+      display:grid;
+      grid-template-columns: 1fr 420px; /* map takes left, side cards right (50% map) */
+      gap:16px;
+    }
+
+    .card {
+      background: var(--glass);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 8px 30px rgba(2,6,23,0.6);
+      backdrop-filter: blur(8px);
+    }
+
+    /* Map */
+    #map { width:100%; height:100%; border-radius:8px; overflow:hidden }
+
+    /* Summary cards on right */
+    .summary { display:flex; flex-direction:column; gap:10px }
+    .metric { display:flex; justify-content:space-between; align-items:center; padding:10px; border-radius:10px; background: rgba(255,255,255,0.02) }
+    .metric h3 { margin:0; font-size:20px }
+    .metric p { margin:0; color:var(--muted); font-size:13px }
+
+    /* Bottom: alerts + tasks */
+    .bottom-grid {
+      display:grid;
+      grid-template-columns: 1fr 420px;
+      gap:16px;
+    }
+
+    /* Alerts list */
+    .alerts-list { display:flex; flex-direction:column; gap:10px; max-height:100%; overflow:auto; padding-right:6px }
+    .alert-item {
+      display:flex; justify-content:space-between; gap:12px; padding:10px; border-radius:10px; background:rgba(255,255,255,0.02);
+      align-items:flex-start;
+    }
+    .alert-left { flex:1 }
+    .tag { font-size:12px; padding:6px 8px; border-radius:8px; color:#fff; font-weight:600 }
+
+    .sev-high { background: linear-gradient(90deg,#ff7a7a,#ff4d4d) } /* red */
+    .sev-med { background: linear-gradient(90deg,#ffb86b,#ff8a4d) }  /* orange */
+    .sev-low { background: linear-gradient(90deg,#6fe7b8,#3ccf9a) }  /* green */
+
+    .alert-actions { display:flex; flex-direction:column; gap:8px; align-items:flex-end }
+
+    .btn { padding:8px 12px; border-radius:8px; border:0; cursor:pointer; color:#fff }
+    .btn-rescue { background: linear-gradient(90deg,#ff7a7a,#ff4d4d) }
+    .btn-accept { background: linear-gradient(90deg,#00c6ff,#0072ff) }
+
+    /* Tasks table */
+    .table-wrap { max-height:240px; overflow:auto }
+    table { width:100%; border-collapse:collapse; color:#e6f0f6 }
+    th,td { padding:10px; text-align:left; border-bottom:1px solid rgba(255,255,255,0.03) }
+    .filter-row { display:flex; gap:8px; margin-bottom:8px; align-items:center }
+
+    /* Notifications panel (drawer) */
+    .notif-drawer {
+      position: fixed;
+      right: 18px;
+      top: 84px;
+      width: 320px;
+      max-height: 70vh;
+      overflow:auto;
+      transform: translateY(-10px);
+      transition: all .18s ease;
+      display:none;
+      z-index:999;
+    }
+    .notif-drawer.open { display:block; transform: translateY(0); }
+    .notif-item { margin-bottom:8px; padding:10px; border-radius:8px; background:rgba(0,0,0,0.25) }
+
+    /* ---------- Volunteer horizontal nav override (modern single-row) ---------- */
+    .sidebar {
+      /* render as a top horizontal bar row for volunteer panel */
+      display: flex !important;
+      flex-direction: row !important;
+      flex-wrap: wrap; /* allow buttons to wrap to next line instead of scrolling */
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px !important;
+      background: linear-gradient(90deg, rgba(0,198,255,0.06), rgba(0,114,255,0.03));
+      border-radius: 12px;
+      box-shadow: 0 8px 26px rgba(4,8,22,0.35);
+      backdrop-filter: blur(8px);
+      height: auto; /* let content determine height */
+    }
+
+    .sidebar .brand { font-size:16px; margin-right:6px }
+
+    .nav {
+      display: flex !important;
+      flex-direction: row !important;
+      gap: 10px;
+      align-items: center;
+      margin: 0;
+      padding: 0;
+      flex-wrap: wrap; /* wrap instead of scroll */
+      justify-content: flex-start;
+    }
+
+    .nav button {
+      background: linear-gradient(90deg,#00c6ff,#0072ff);
+      color: #021428;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(0,110,200,0.16);
+      transition: transform .14s ease, box-shadow .14s ease, opacity .14s ease;
+      white-space: nowrap;
+      flex: 0 0 auto; /* keep buttons natural width */
+    }
+
+    .nav button:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(0,110,200,0.22); opacity: 0.98 }
+
+    /* place profile card to the right; when wrapping, profile moves to next line */
+    .profile-card { margin-left: auto; display:flex; align-items:center; gap:10px; padding:8px 12px }
+
+    /* responsive adjustments */
+    @media (max-width: 900px) {
+      .nav { gap: 8px; }
+      .nav button { padding: 8px 10px; font-size: 14px; }
+      .sidebar { padding: 8px 10px; }
+    }
+
+    @media (max-width: 520px) {
+      .nav { justify-content: center; }
+      .nav button { flex: 1 1 calc(50% - 12px); text-align:center; }
+      .profile-card { width:100%; justify-content:center; margin-left:0; margin-top:8px }
+    }
+    /* --------------------------------------------------------------------------- */
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">Volunteer Panel</div>
+
+      <nav class="nav" role="navigation" aria-label="Main navigation">
+        <button onclick="showSection('overview')">🏠 Dashboard Overview</button>
+        <button onclick="showSection('alerts')">🚨 Live SOS Alerts</button>
+        <button onclick="showSection('map')">📍 Map View</button>
+        <button onclick="showSection('tasks')">🧾 My Tasks / History</button>
+        <button onclick="showSection('team')">🧑‍🤝‍🧑 Team Coordination</button>
+        <button onclick="showSection('settings')">⚙️ Settings / Profile</button>
+        <button onclick="logout()">🚪 Logout</button>
+      </nav>
+
+      <div class="profile-mini" aria-hidden="false">
+        <div class="avatar" id="volAvatar">V</div>
+        <div class="pinfo">
+          <div id="volNameDisplay" style="font-weight:600">Volunteer</div>
+          <div class="small-muted" id="volRoleDisplay">Field Volunteer</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Top bar -->
+    <header class="topbar">
+      <div class="top-left">
+        <div class="title">Disaster Relief — Volunteer Panel</div>
+      </div>
+
+      <div class="top-actions">
+        <button class="icon-btn" id="notifBtn" title="Notifications" onclick="toggleNotifications()">
+          🔔
+          <div class="bell-dot" id="bellDot"></div>
+        </button>
+
+        <div style="position:relative">
+          <button class="icon-btn" id="profileBtn" title="Profile" onclick="toggleProfileMenu()">👤</button>
+          <div id="profileMenu" style="display:none; position:absolute; right:0; margin-top:8px;">
+            <div class="card" style="width:220px;">
+              <div style="display:flex;gap:8px;align-items:center">
+                <div class="avatar" id="menuAvatar">V</div>
+                <div>
+                  <div id="menuName" style="font-weight:700">Volunteer</div>
+                  <div style="font-size:13px;color:var(--muted)" id="menuEmail">you@example.com</div>
+                </div>
+              </div>
+              <div style="margin-top:10px;display:flex;gap:8px">
+                <button class="btn btn-primary" onclick="openProfile()">Profile</button>
+                <button class="btn" onclick="logout()">Logout</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main content -->
+    <main class="main">
+      <!-- TOP: Map + Summary -->
+      <div class="top-grid">
+        <!-- Map (left) -->
+        <div class="card" id="mapCard" style="min-height:360px;">
+          <div id="map" style="height:100%"></div>
+        </div>
+
+        <!-- Right: Summary cards -->
+        <div class="card summary">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <strong>Overview</strong>
+              <div class="small-muted">Live snapshot</div>
+            </div>
+            <div id="localTime" class="small-muted"></div>
+          </div>
+
+          <div class="metric">
+            <div><h3 id="mActive">0</h3><p class="small-muted">Active SOS</p></div>
+            <div class="small-muted">⏱</div>
+          </div>
+
+          <div class="metric">
+            <div><h3 id="mAssigned">0</h3><p class="small-muted">Assigned to you</p></div>
+            <div class="small-muted">👤</div>
+          </div>
+
+          <div class="metric">
+            <div><h3 id="mCompleted">0</h3><p class="small-muted">Completed</p></div>
+            <div class="small-muted">✔️</div>
+          </div>
+
+          <div style="margin-top:8px">
+            <button class="btn btn-primary" onclick="centerToMe()">Center to my location</button>
+            <button class="btn" style="background:#444;margin-left:8px" onclick="refreshData()">Refresh</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM: Alerts list (left) + Tasks/Team/Notifications (right) -->
+      <div class="bottom-grid">
+        <!-- Alerts -->
+        <div class="card" id="alertsSection">
+          <h3 style="margin:0 0 12px 0">Live SOS Alerts</h3>
+          <div class="alerts-list" id="alertsList">
+            <div id="alertsEmpty" class="small-muted">No active alerts. Use <code>addAlert()</code> from integration to push real-time alerts.</div>
+          </div>
+        </div>
+
+        <!-- Right column: Tasks / Team / Notifications -->
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <!-- Tasks -->
+          <div class="card" id="tasksCard">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <h3 style="margin:0">My Tasks / History</h3>
+              <div class="filter-row">
+                <label class="small-muted">Filter</label>
+                <select id="taskFilter" onchange="applyTaskFilter()">
+                  <option value="all">All</option>
+                  <option value="pending">Pending</option>
+                  <option value="inprogress">In Progress</option>
+                  <option value="completed">Completed</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="table-wrap" style="margin-top:10px">
+              <table>
+                <thead><tr><th>Mission ID</th><th>Location</th><th>Date</th><th>Status</th><th>Notes</th></tr></thead>
+                <tbody id="tasksTable">
+                  <tr id="tasksEmpty"><td colspan="5" class="small-muted">No tasks yet. Use <code>addTask()</code> to populate.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Team -->
+          <div class="card" id="teamCard">
+            <h3 style="margin:0 0 12px 0">Team Coordination</h3>
+            <div id="teamList" style="display:flex;flex-direction:column;gap:8px;max-height:150px;overflow:auto">
+              <div id="teamEmpty" class="small-muted">No team members. Use <code>addTeamMember()</code></div>
+            </div>
+          </div>
+
+          <!-- Notifications preview -->
+          <div class="card" id="notifPreviewCard">
+            <h3 style="margin:0 0 12px 0">Notifications</h3>
+            <div id="notifPreview" style="display:flex;flex-direction:column;gap:8px;max-height:120px;overflow:auto">
+              <div id="notifPreviewEmpty" class="small-muted">No notifications. Use <code>addNotification()</code></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Notifications drawer -->
+  <div class="notif-drawer card" id="notifDrawer" aria-hidden="true"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    /* ==========================
+       Volunteer Dashboard — interactive placeholders (no dummy content)
+       Use the exposed functions to feed real-time data:
+         addAlert(obj), markRescued(id), addTask(obj), addTeamMember(obj), addNotification(text), setVolunteerProfile(obj)
+       ========================== */
+
+    // map + markers
+    let map, volunteerMarker;
+    const alertMarkers = {}; // id => marker
+
+    // in-memory stores (empty initially)
+    const ALERTS = {}; // id => alert obj
+    const TASKS = {};  // id => task obj
+    const TEAM = {};   // id => member obj
+    const NOTIFS = []; // simple array
+
+    // init map & geolocation
+    function initMap() {
+      map = L.map('map', { zoomControl: true }).setView([13.0827,80.2707],6);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+      // try to get volunteer location
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition((pos) => {
+          const lat = pos.coords.latitude, lng = pos.coords.longitude;
+          volunteerMarker = L.marker([lat,lng], { title: 'You (approx)' }).addTo(map);
+          volunteerMarker.bindPopup('You (approx)').openPopup();
+          map.setView([lat,lng], 12);
+        }, () => {
+          // user denied or unavailable — leave default view
+        });
+      }
+    }
+
+    // addAlert({ id?, location, message, latitude, longitude, severity:'high|medium|low', status:'Pending' })
+    function addAlert(obj) {
+      const id = obj.id || ('a' + Date.now().toString(36));
+      ALERTS[id] = { id, ...obj };
+      renderAlert(id);
+      addMarkerForAlert(id);
+      updateOverviewCounts();
+    }
+
+    // render alert in alertsList
+    function renderAlert(id) {
+      const data = ALERTS[id];
+      const container = document.getElementById('alertsList');
+      const empty = document.getElementById('alertsEmpty');
+      if (empty) empty.remove();
+
+      let el = document.getElementById('alert-' + id);
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'alert-' + id;
+        el.className = 'alert-item';
+        container.prepend(el);
+      }
+
+      // severity tag
+      let sevClass = 'sev-low';
+      if (data.severity === 'high') sevClass = 'sev-high';
+      else if (data.severity === 'medium') sevClass = 'sev-med';
+
+      el.innerHTML = `
+        <div class="alert-left">
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
+            <div class="tag ${sevClass}">${(data.severity || 'low').toUpperCase()}</div>
+            <div>
+              <strong>${escapeHtml(data.location || 'Unknown')}</strong>
+              <div class="small-muted">${data.timestamp ? new Date(data.timestamp).toLocaleString() : ''}</div>
+            </div>
+          </div>
+          <div class="small-muted">${escapeHtml(data.message || '')}</div>
+          <div style="margin-top:8px" class="small-muted">${data.latitude && data.longitude ? (Number(data.latitude).toFixed(4)+', '+Number(data.longitude).toFixed(4)) : ''}</div>
+        </div>
+
+        <div class="alert-actions">
+          <div class="small-muted">Status: <strong id="status-${id}">${escapeHtml(data.status || 'Pending')}</strong></div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+            <button class="btn btn-accept" onclick="acceptAlert('${id}')">Accept</button>
+            <button class="btn btn-rescue" onclick="markRescued('${id}')">Mark as Rescued</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function acceptAlert(id) {
+      // Assign alert to this volunteer - simple local action
+      if (!ALERTS[id]) return;
+      ALERTS[id].status = 'In Progress';
+      // Optionally you can attach assignedVolunteer id
+      renderAlert(id);
+      updateMarkerColor(id);
+      updateOverviewCounts();
+      addNotification(`You accepted alert ${id} at ${new Date().toLocaleTimeString()}`);
+    }
+
+    function markRescued(id) {
+      if (!ALERTS[id]) return;
+      ALERTS[id].status = 'Rescued';
+      // reflect visually
+      const statusEl = document.getElementById('status-' + id);
+      if (statusEl) statusEl.textContent = 'Rescued';
+      updateMarkerColor(id);
+      updateOverviewCounts();
+      addTask({ id: 'task-' + id, missionId: id, location: ALERTS[id].location, date: new Date().toLocaleDateString(), status: 'completed', notes: 'Marked rescued via app' });
+      addNotification(`Marked alert ${id} as Rescued`);
+    }
+
+    function addMarkerForAlert(id) {
+      const data = ALERTS[id];
+      if (!data || !data.latitude || !data.longitude) return;
+      // remove existing
+      if (alertMarkers[id]) { map.removeLayer(alertMarkers[id]); delete alertMarkers[id]; }
+      const color = (data.status === 'Rescued') ? 'green' : 'red';
+      const circle = L.circle([data.latitude, data.longitude], { color, radius: 700, fillOpacity: 0.12 }).addTo(map);
+      circle.bindPopup(`<b>${escapeHtml(data.location || '')}</b><br>${escapeHtml(data.message || '')}<br>Status: ${escapeHtml(data.status || '')}`);
+      alertMarkers[id] = circle;
+    }
+
+    function updateMarkerColor(id) {
+      // re-create marker to update color
+      addMarkerForAlert(id);
+    }
+
+    // TASKS
+    // addTask({ id?, missionId, location, date, status, notes })
+    function addTask(task) {
+      const id = task.id || ('t' + Date.now().toString(36));
+      TASKS[id] = { id, ...task };
+      renderTasks();
+      updateOverviewCounts();
+    }
+
+    function renderTasks() {
+      const tbody = document.getElementById('tasksTable');
+      tbody.innerHTML = ''; // clear
+      const keys = Object.keys(TASKS);
+      if (keys.length === 0) {
+        const tr = document.createElement('tr');
+        tr.id = 'tasksEmpty';
+        tr.innerHTML = `<td colspan="5" class="small-muted">No tasks yet. Use <code>addTask()</code> to populate.</td>`;
+        tbody.appendChild(tr);
+        return;
+      }
+      keys.forEach(k => {
+        const t = TASKS[k];
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${escapeHtml(t.missionId||t.id)}</td><td>${escapeHtml(t.location||'')}</td><td>${escapeHtml(t.date||'')}</td><td>${escapeHtml(t.status||'')}</td><td>${escapeHtml(t.notes||'')}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function applyTaskFilter() {
+      const filter = document.getElementById('taskFilter').value;
+      // simple filter by rebuilding table
+      const tbody = document.getElementById('tasksTable');
+      tbody.innerHTML = '';
+      const keys = Object.keys(TASKS).filter(k => {
+        const st = (TASKS[k].status || '').toLowerCase();
+        if (filter === 'all') return true;
+        if (filter === 'pending') return st === 'pending';
+        if (filter === 'inprogress') return st === 'in progress' || st === 'in-progress';
+        if (filter === 'completed') return st === 'completed';
+        return true;
+      });
+      if (keys.length === 0) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td colspan="5" class="small-muted">No tasks for this filter.</td>`;
+        tbody.appendChild(tr);
+        return;
+      }
+      keys.forEach(k => {
+        const t = TASKS[k];
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${escapeHtml(t.missionId||t.id)}</td><td>${escapeHtml(t.location||'')}</td><td>${escapeHtml(t.date||'')}</td><td>${escapeHtml(t.status||'')}</td><td>${escapeHtml(t.notes||'')}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // TEAM
+    function addTeamMember(m) {
+      const id = m.id || ('tm' + Date.now().toString(36));
+      TEAM[id] = { id, ...m };
+      renderTeam();
+    }
+
+    function renderTeam() {
+      const container = document.getElementById('teamList');
+      container.innerHTML = '';
+      const ids = Object.keys(TEAM);
+      if (ids.length === 0) {
+        container.innerHTML = `<div id="teamEmpty" class="small-muted">No team members. Use <code>addTeamMember()</code></div>`;
+        return;
+      }
+      ids.forEach(k => {
+        const mem = TEAM[k];
+        const el = document.createElement('div');
+        el.style.display = 'flex'; el.style.justifyContent='space-between'; el.style.alignItems='center';
+        el.innerHTML = `<div><strong>${escapeHtml(mem.name||'')}</strong><div class="small-muted">${escapeHtml(mem.phone||'')}</div></div><div class="small-muted">${escapeHtml(mem.status||'')}</div>`;
+        container.appendChild(el);
+      });
+    }
+
+    // NOTIFICATIONS
+    function addNotification(text) {
+      NOTIFS.unshift({ text, time: new Date().toISOString() });
+      renderNotifications();
+      // make bell blink
+      const dot = document.getElementById('bellDot');
+      if (dot) dot.style.display = 'block';
+      // preview panel
+      renderNotifPreview();
+    }
+
+    function renderNotifications() {
+      const drawer = document.getElementById('notifDrawer');
+      drawer.innerHTML = '';
+      NOTIFS.forEach(n => {
+        const d = document.createElement('div');
+        d.className = 'notif-item';
+        d.innerHTML = `<div style="display:flex;justify-content:space-between"><div>${escapeHtml(n.text)}</div><div class="small-muted">${new Date(n.time).toLocaleTimeString()}</div></div>`;
+        drawer.appendChild(d);
+      });
+    }
+
+    function renderNotifPreview() {
+      const preview = document.getElementById('notifPreview');
+      preview.innerHTML = '';
+      if (NOTIFS.length === 0) {
+        preview.innerHTML = `<div id="notifPreviewEmpty" class="small-muted">No notifications. Use <code>addNotification()</code></div>`;
+        return;
+      }
+      NOTIFS.slice(0,5).forEach(n => {
+        const d = document.createElement('div');
+        d.className = 'small-muted';
+        d.textContent = n.text + ' • ' + new Date(n.time).toLocaleTimeString();
+        preview.appendChild(d);
+      });
+    }
+
+    // UI helpers
+    function toggleNotifications() {
+      const drawer = document.getElementById('notifDrawer');
+      const btnDot = document.getElementById('bellDot');
+      drawer.classList.toggle('open');
+      if (drawer.classList.contains('open')) {
+        // clear dot
+        if (btnDot) btnDot.style.display = 'none';
+      }
+    }
+
+    function toggleProfileMenu() {
+      const menu = document.getElementById('profileMenu');
+      menu.style.display = (menu.style.display === 'block') ? 'none' : 'block';
+    }
+
+    function openProfile() {
+      showSection('settings');
+      toggleProfileMenu();
+    }
+
+    function showSection(key) {
+      // simple navigate: scroll into view of chunks
+      if (key === 'overview') window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (key === 'alerts') document.getElementById('alertsSection').scrollIntoView({ behavior: 'smooth' });
+      if (key === 'map') document.getElementById('mapCard').scrollIntoView({ behavior: 'smooth' });
+      if (key === 'tasks') document.getElementById('tasksCard').scrollIntoView({ behavior: 'smooth' });
+      if (key === 'team') document.getElementById('teamCard').scrollIntoView({ behavior: 'smooth' });
+      if (key === 'settings') document.getElementById('tasksCard').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // profile setter
+    function setVolunteerProfile({ name, email, initials, color }) {
+      document.getElementById('volNameDisplay').textContent = name || 'Volunteer';
+      document.getElementById('volRoleDisplay').textContent = 'Field Volunteer';
+      document.getElementById('menuName').textContent = name || 'Volunteer';
+      document.getElementById('menuEmail').textContent = email || '';
+      document.getElementById('volAvatar').textContent = initials || (name ? name.split(' ').map(x=>x[0]).slice(0,2).join('') : 'V');
+      document.getElementById('menuAvatar').textContent = initials || (name ? name.split(' ').map(x=>x[0]).slice(0,2).join('') : 'V');
+      if (color) { document.getElementById('volAvatar').style.background = color; document.getElementById('menuAvatar').style.background = color; }
+    }
+
+    // overview counters
+    function updateOverviewCounts() {
+      const alerts = Object.values(ALERTS);
+      const active = alerts.filter(a => a.status !== 'Rescued').length;
+      const assigned = alerts.filter(a => a.status === 'In Progress').length;
+      const completed = alerts.filter(a => a.status === 'Rescued').length;
+      document.getElementById('mActive').textContent = active;
+      document.getElementById('mAssigned').textContent = assigned;
+      document.getElementById('mCompleted').textContent = completed;
+    }
+
+    function centerToMe() {
+      if (volunteerMarker) map.setView(volunteerMarker.getLatLng(), 13);
+    }
+
+    function refreshData() {
+      // placeholder: integration should call render functions when new data arrives
+      renderTasks();
+      renderTeam();
+      renderNotifPreview();
+      updateOverviewCounts();
+    }
+
+    function logout() {
+      // local logout; integration may clear tokens
+      localStorage.removeItem('loggedInAs');
+      window.location.href = 'index.html';
+    }
+
+    function escapeHtml(s){ if(!s) return ''; return String(s).replace(/[&<>"']/g, (m)=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+    // small clock
+    function startClock(){
+      const el = document.getElementById('localTime');
+      setInterval(()=> el.textContent = new Date().toLocaleString(), 1000);
+    }
+
+    // BOOT
+    (function boot() {
+      initMap();
+      startClock();
+      renderTasks();
+      renderTeam();
+      renderNotifPreview();
+      // nothing prefilled — use the exported functions below to feed real-time data
+    })();
+
+    // Expose public API for integration
+    window.addAlert = addAlert;
+    window.acceptAlert = acceptAlert;
+    window.markRescued = markRescued;
+    window.addTask = addTask;
+    window.addTeamMember = addTeamMember;
+    window.addNotification = addNotification;
+    window.setVolunteerProfile = setVolunteerProfile;
+    window.refreshData = refreshData;
+    window.applyTaskFilter = applyTaskFilter;
+  </script>
+  <button id="lang-toggle" class="lang-btn" title="Switch Language">தமிழ்</button>
+  <script type="module" src="../../firebase-config.js"></script>
+  <script type="module" src="../script/lang.js"></script>
+  <script src="../../frontend-api.js"></script>
+</body>
+</html>

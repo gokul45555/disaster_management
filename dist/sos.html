@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SOS Alert - Disaster Relief Support Platform</title>
+
+  <!-- Remix Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  
+  <!-- Tamil Font Support -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;700&display=swap" rel="stylesheet">
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="./style/common.css">
+  <link rel="stylesheet" href="./style/sos.css">
+
+  <!-- Scripts -->
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script type="module" src="./script/sos.js"></script>
+</head>
+
+<body>
+  <!-- Header -->
+  <header class="topbar">
+    <div style="display: flex; align-items: center; gap: 10px; flex: 1;">
+      <a href="index.html" class="home-btn"><i class="ri-home-4-line"></i></a>
+      <div style="display: flex; gap: 20px; align-items: center;">
+        <h1 id="title-en">Disaster Relief Support Platform</h1>
+        <h1 id="title-ta" class="hidden">பேரிடர் நிவாரண உதவி தளம்</h1>
+      </div>
+    </div>
+    <button id="lang-toggle" class="lang-btn" title="தமிழ் / English">
+      <img src="https://upload.wikimedia.org/wikipedia/commons/8/87/Tamil-A.svg" alt="Tamil" />
+    </button>
+  </header>
+
+  <!-- Main Section -->
+  <main class="container">
+    <div class="glass-card">
+      <h2 id="form-title-en" class="form-title">🚨 Raise SOS Alert</h2>
+      <h2 id="form-title-ta" class="form-title hidden">🚨 எஸ்.ஓ.எஸ் எச்சரிக்கையை பதிவு செய்யவும்</h2>
+
+      <form id="sosForm">
+        <div class="input-group">
+          <i class="ri-user-3-fill"></i>
+          <input type="text" id="name" placeholder="Name / பெயர் (optional)">
+        </div>
+
+        <div class="input-group">
+          <i class="ri-phone-fill"></i>
+          <input type="tel" id="phone" placeholder="Phone Number / தொலைபேசி எண் (optional)">
+        </div>
+
+        <div class="input-group">
+          <i class="ri-alert-fill"></i>
+          <select id="disasterType" required>
+            <option value="">Select Disaster Type / பேரிடர் வகை தேர்வு</option>
+            <option value="Flood">Flood / வெள்ளம்</option>
+            <option value="Earthquake">Earthquake / நிலநடுக்கம்</option>
+            <option value="Fire">Fire / தீ</option>
+            <option value="Landslide">Landslide / நிலச்சரிவு</option>
+            <option value="Medical">Medical Emergency / மருத்துவ அவசரம்</option>
+            <option value="Other">Other / மற்றவை</option>
+          </select>
+        </div>
+
+        <div class="input-group location-row">
+          <i class="ri-map-pin-fill"></i>
+          <input type="text" id="location" placeholder="Your Location / உங்கள் இருப்பிடம்" required>
+          <button type="button" id="getLocation" title="Use my current location">
+            <i class="ri-navigation-fill"></i>
+          </button>
+        </div>
+
+        <!-- Map -->
+        <div id="map"></div>
+
+        <div class="input-group">
+          <i class="ri-pencil-fill"></i>
+          <textarea id="description" rows="3" placeholder="Describe the situation / நிலையை விவரிக்கவும்..." required></textarea>
+        </div>
+
+        <button type="submit" class="sos-btn" id="send-en">🚨 SEND SOS ALERT</button>
+        <button type="submit" class="sos-btn hidden" id="send-ta">🚨 எஸ்.ஓ.எஸ் அனுப்பவும்</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer" style="text-align:center; margin-top:40px; padding:20px 0;">
+    <p style="margin:0;">© 2025 Disaster Relief Support Platform</p>
+  </footer>
+
+  <script type="module" src="./script/lang.js"></script>
+
+  <script>
+    // Language toggle handler for SOS page
+    document.addEventListener('DOMContentLoaded', function() {
+      const langToggle = document.getElementById('lang-toggle');
+      if (langToggle) {
+        const lang = localStorage.getItem('lang') || 'en';
+        
+        // Show/hide elements based on language
+        function updateLanguage(newLang) {
+          document.querySelectorAll('#title-en, #form-title-en, #send-en').forEach(el => {
+            el.classList.toggle('hidden', newLang === 'ta');
+          });
+          document.querySelectorAll('#title-ta, #form-title-ta, #send-ta').forEach(el => {
+            el.classList.toggle('hidden', newLang === 'en');
+          });
+        }
+        
+        // Set initial language
+        updateLanguage(lang);
+        
+        // Add click listener for toggle
+        langToggle.addEventListener('click', function() {
+          const currentLang = localStorage.getItem('lang') || 'en';
+          const newLang = currentLang === 'en' ? 'ta' : 'en';
+          localStorage.setItem('lang', newLang);
+          location.reload();
+        });
+      }
+    });
+  </script>
+</body>
+</html>

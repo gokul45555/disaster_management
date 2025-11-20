@@ -1,0 +1,2092 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Admin Dashboard — Redirecting</title>
+    <meta http-equiv="refresh" content="0; url=../admin-dashboard.html">
+    <script>
+      // Fallback JS redirect
+      try {
+        window.location.replace('../admin-dashboard.html');
+      } catch (e) {
+        // ignore
+      }
+    </script>
+  </head>
+  <body style="font-family:Arial,Helvetica,sans-serif;background:#071021;color:#fff;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
+    <div style="text-align:center;">
+      <h2 style="margin-bottom:8px">Redirecting to Admin Dashboard…</h2>
+      <p style="color:#9fb2c6;margin:0">If you are not redirected automatically, <a href="../admin-dashboard.html" style="color:#00e0ff">click here</a>.</p>
+    </div>
+  </body>
+</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Admin Dashboard — Disaster Relief</title>
+
+  <!-- Remix Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
+
+  <!-- Tamil Font Support -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;700&display=swap" rel="stylesheet">
+
+  <!-- Shared tokens -->
+  <link rel="stylesheet" href="../style/common.css">
+  <link rel="stylesheet" href="../style/navbar-flex.css">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Remix Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
+
+    <!-- frontend-backend sync helper (not used; disabled to avoid duplicate polling) -->
+    <!-- NOTE: removed inclusion of frontend-api.js to prevent redundant /api polling and duplicates -->
+  
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --bg1:#071021; --bg2:#0f2a3d; --glass: rgba(255,255,255,0.04);
+      --accent: linear-gradient(90deg,#00e0ff,#ff007f);
+      --card-shadow: 0 8px 30px rgba(2,6,23,0.6);
+      --muted: #9fb2c6;
+    }
+    *{box-sizing:border-box}
+    body,html{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial}
+    body{
+      background: linear-gradient(135deg,var(--bg1),var(--bg2));
+      color:#e6f0f6;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    /* Page layout */
+    .app {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* Hide old sidebar */
+    .sidebar { display: none; }
+
+    /* Header */
+    header.topbar { display: none; }
+
+    /* New navbar using navbar-flex.css */
+    .navbar {
+      flex-shrink: 0;
+    }
+
+    /* Main content grid */
+    .main {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding: 18px;
+      min-height: auto;
+    }
+
+    /* Main sections - hidden by default */
+    [data-section] {
+      display: none;
+      overflow: visible;
+      flex-direction: column;
+      flex: 1 0 auto;
+      min-height: auto;
+    }
+    [data-section="dashboard"] {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-height: auto;
+    }
+
+    /* Top row: map + quick stats */
+    .top-grid {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 18px;
+      overflow: visible;
+      min-height: 300px;
+      max-height: none;
+      flex-shrink: 0;
+    }
+
+    .card {
+      background: var(--glass);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: var(--card-shadow);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      overflow: visible;
+      min-height: auto;
+      flex-grow: 1;
+    }
+
+    #map { width:100%; height:100%; border-radius:10px; overflow:hidden }
+    .quick-stats { display:flex; flex-direction:column; gap:12px; overflow-y: auto; min-height: 0; max-height: 400px; }
+
+    .stat {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:12px; border-radius:10px; background: rgba(255,255,255,0.02); flex-shrink: 0;
+    }
+    .stat h3{ margin:0; font-size:20px }
+    .stat p{ margin:0; color:var(--muted) }
+
+    /* Bottom area: charts + tables */
+    .bottom-grid {
+      display:grid;
+      grid-template-columns: 1fr 420px;
+      gap: 18px;
+      overflow: visible;
+      flex: 1 0 auto;
+      min-height: auto;
+      align-items: start;
+    }
+
+    /* Scrollable content containers */
+    .card > div[id$="Container"],
+    .card > div[id$="ContainerFull"],
+    .card > .alert-list,
+    .card > .notifications,
+    .card > .tasks-container {
+      flex: 1 0 auto;
+      overflow-y: auto;
+      overflow-x: hidden;
+      min-height: 200px;
+      max-height: none;
+    }
+
+    .alert-list { 
+      display:flex; 
+      flex-direction:column; 
+      gap:10px; 
+      padding-right:6px;
+    }
+    .alert-item { 
+      padding:10px; 
+      border-radius:8px; 
+      background: rgba(255,255,255,0.02); 
+      display:flex; 
+      justify-content:space-between; 
+      align-items:center;
+      flex-shrink: 0;
+      border-left: 3px solid rgba(0, 224, 255, 0.5);
+      transition: all 0.2s ease;
+    }
+    .alert-item:hover {
+      background: rgba(0, 224, 255, 0.05);
+      border-left-color: #00e0ff;
+    }
+    .alert-meta { display:flex; flex-direction:column; gap:6px }
+
+    table { width:100%; border-collapse:collapse; color:#e6f0f6; }
+    table th, table td { text-align:left; padding:10px; border-bottom:1px solid rgba(255,255,255,0.03); font-size:14px }
+    table th { 
+      background: rgba(0, 224, 255, 0.05);
+      font-weight: 600;
+      border-bottom: 1px solid rgba(0, 224, 255, 0.2);
+    }
+    .small-muted{ color:var(--muted); font-size:13px }
+
+    .notifications { 
+      display:flex; 
+      flex-direction:column; 
+      gap:8px; 
+      padding-right:6px;
+    }
+
+    .notif-item {
+      padding: 10px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.2);
+      margin-bottom: 8px;
+      font-size: 12px;
+      border-left: 3px solid #00e0ff;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+
+    .notif-item:hover {
+      background: rgba(0, 224, 255, 0.1);
+      border-left-color: #ff007f;
+      transform: translateX(4px);
+    }
+
+    /* Buttons */
+    .btn { 
+      padding:10px 14px; 
+      border-radius:8px; 
+      border:0; 
+      cursor:pointer; 
+      color:#fff;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+    .btn:hover { 
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 224, 255, 0.3);
+    }
+    .btn-danger { background: linear-gradient(90deg,#ff416c,#ff4b2b); }
+    .btn-primary { background: linear-gradient(90deg,#00c6ff,#0072ff); }
+
+    /* Alert Card Styles */
+    .alert-card-full {
+      background: linear-gradient(135deg, rgba(255, 107, 107, 0.05), rgba(255, 107, 107, 0.02));
+      border: 1px solid rgba(255, 107, 107, 0.3);
+      border-radius: 10px;
+      padding: 14px;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+    .alert-card-full:hover {
+      background: linear-gradient(135deg, rgba(255, 107, 107, 0.1), rgba(255, 107, 107, 0.05));
+      border-color: rgba(255, 107, 107, 0.5);
+      transform: translateX(4px);
+    }
+    .alert-header-full {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      margin-bottom: 10px;
+    }
+    .alert-title-full {
+      color: #ff6b6b;
+      font-weight: 600;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .alert-badge-full {
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .alert-details-full {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+    .alert-detail-item {
+      padding: 8px;
+      background: rgba(255, 107, 107, 0.05);
+      border-left: 2px solid #ff6b6b;
+      border-radius: 4px;
+    }
+    .alert-detail-label {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .alert-detail-value {
+      color: #fff;
+      font-weight: 500;
+      word-break: break-word;
+    }
+
+    /* Task Card Styles */
+    .task-card-full {
+      background: linear-gradient(135deg, rgba(0, 224, 255, 0.05), rgba(0, 224, 255, 0.02));
+      border: 1px solid rgba(0, 224, 255, 0.3);
+      border-radius: 10px;
+      padding: 14px;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+    .task-card-full:hover {
+      background: linear-gradient(135deg, rgba(0, 224, 255, 0.1), rgba(0, 224, 255, 0.05));
+      border-color: rgba(0, 224, 255, 0.5);
+      transform: translateX(4px);
+    }
+    .task-header-full {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      margin-bottom: 12px;
+    }
+    .task-title-full {
+      color: #00e0ff;
+      font-weight: 600;
+      font-size: 13px;
+      flex: 1;
+    }
+    .task-status-badge {
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      margin-left: 8px;
+    }
+    .task-details-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      font-size: 12px;
+      margin-bottom: 12px;
+    }
+    .task-detail-item {
+      padding: 8px;
+      background: rgba(0, 224, 255, 0.05);
+      border-left: 2px solid #00e0ff;
+      border-radius: 4px;
+    }
+    .task-detail-label {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      margin-bottom: 2px;
+    }
+    .task-detail-value {
+      color: #fff;
+      font-weight: 500;
+      word-break: break-word;
+    }
+    .volunteer-info-badge {
+      background: rgba(251, 191, 36, 0.1);
+      border-left: 3px solid #fbbf24;
+      padding: 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      margin-top: 10px;
+    }
+    .volunteer-info-label {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .volunteer-info-value {
+      color: #fbbf24;
+      font-weight: 600;
+    }
+
+    /* Volunteer card styling */
+    .volunteer-card-full {
+      background: linear-gradient(135deg, rgba(0, 224, 255, 0.05), rgba(0, 224, 255, 0.02));
+      border: 1px solid rgba(0, 224, 255, 0.25);
+      border-radius: 12px;
+      padding: 16px;
+      transition: all 0.2s ease;
+    }
+    .volunteer-card-full:hover {
+      background: linear-gradient(135deg, rgba(0, 224, 255, 0.08), rgba(0, 224, 255, 0.04));
+      border-color: rgba(0, 224, 255, 0.4);
+      box-shadow: 0 4px 15px rgba(0, 224, 255, 0.1);
+    }
+
+    /* responsive */
+    @media (max-width: 1100px) {
+      .app { grid-template-columns: 1fr; grid-template-rows: 70px auto; padding:12px }
+      .sidebar { grid-row:1; grid-column:1; display:flex; flex-direction:row; overflow:auto; gap:12px }
+      header.topbar{grid-column:1}
+      .main { grid-column:1; grid-row:2 }
+      .top-grid { grid-template-columns: 1fr; max-height: none; min-height: auto; }
+      .bottom-grid { grid-template-columns: 1fr; flex: 1; }
+      .bottom-grid > div:last-child { gap: 12px; }
+    }
+    
+    @media (max-width: 768px) {
+      .main { padding: 12px; gap: 12px; }
+      .top-grid { gap: 12px; }
+      .bottom-grid { gap: 12px; }
+      .card { padding: 10px; }
+      .btn { padding: 8px 12px; font-size: 14px; }
+      h2, h3 { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <!-- Navbar -->
+    <nav class="navbar">
+      <div class="navbar-brand">
+        <i class="ri-shield-user-fill"></i> Admin Dashboard
+      </div>
+
+      <div class="navbar-nav">
+        <button onclick="navTo('dashboard')">📊 Dashboard</button>
+        <button onclick="navTo('alerts')">🚨 Alerts</button>
+        <button onclick="navTo('volunteers')">👥 Volunteers</button>
+        <button onclick="navTo('tasks')">📋 Tasks</button>
+        <button id="notifBtn" onclick="toggleNotifications()" style="background:transparent; border:1px solid rgba(0,224,255,0.3);">🔔 Updates</button>
+      </div>
+
+      <div class="navbar-profile">
+        <div class="profile-avatar" id="adminAvatar">A</div>
+        <div class="profile-email" id="adminNameDisplay">admin@email.com</div>
+        <button class="navbar-logout" onclick="logout()">Logout</button>
+      </div>
+    </nav>
+
+    <!-- Main area -->
+    <main class="main">
+
+      <!-- DASHBOARD Section (default) -->
+      <div data-section="dashboard">
+        <!-- TOP: Map + Quick stats -->
+        <div class="top-grid">
+          <div class="card" style="height:100%">
+            <div id="map"></div>
+          </div>
+
+          <div class="card quick-stats">
+            <div style="display:flex;justify-content:space-between;align-items:center; flex-shrink: 0;">
+              <div><strong>Overview</strong><div class="small-muted">Real-time snapshot</div></div>
+              <div id="liveClock" class="small-muted"></div>
+            </div>
+
+            <div class="stat">
+              <div>
+                <h3 id="statActive">0</h3>
+                <p class="small-muted">Active SOS</p>
+              </div>
+              <div class="small-muted">⏱️ updated</div>
+            </div>
+
+            <div class="stat">
+              <div>
+                <h3 id="statCompleted">0</h3>
+                <p class="small-muted">Resolved</p>
+              </div>
+              <div class="small-muted">✔️ total</div>
+            </div>
+
+            <div class="stat">
+              <div>
+                <h3 id="statVolunteers">0</h3>
+                <p class="small-muted">Active Volunteers</p>
+              </div>
+              <div class="small-muted">👥 live</div>
+            </div>
+
+            <div style="margin-top:8px; flex-shrink: 0;">
+              <canvas id="alertsTrend" height="140"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- BOTTOM: Alerts list + Volunteers/Tasks/Notifications -->
+        <div class="bottom-grid">
+          <div class="card">
+            <h3 style="margin:0 0 12px 0; flex-shrink: 0;">Active SOS Alerts</h3>
+            <div id="alertsContainer" class="alert-list">
+              <div id="alertsEmpty" class="small-muted">No alerts yet.</div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:18px; min-height: 0;">
+            <div class="card" style="flex: 1; min-height: 0;">
+              <h3 style="margin:0 0 12px 0; flex-shrink: 0;">Volunteer Management</h3>
+              <div style="display:flex;gap:10px;margin-bottom:10px; flex-shrink: 0;">
+                <button onclick="openCreateVolunteerModal()" class="btn btn-primary" style="flex:1;">➕ Create Volunteer</button>
+                <button onclick="navTo('tasks')" class="btn btn-primary" style="flex:1;">📋 Assign Task</button>
+              </div>
+              <div style="flex:1;overflow:auto; min-height: 0;">
+                <table id="volTable">
+                  <thead><tr><th>Email</th><th>Tasks</th><th>Action</th></tr></thead>
+                  <tbody>
+                    <tr id="volEmpty"><td colspan="3" class="small-muted">No volunteers yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card" style="flex: 1; min-height: 0;">
+              <h3 style="margin:0 0 12px 0; flex-shrink: 0;">Active Tasks</h3>
+              <div style="flex:1;overflow:auto; min-height: 0;">
+                <table id="tasksTable">
+                  <thead><tr><th>Task</th><th>Assigned To</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody>
+                    <tr id="tasksEmpty"><td colspan="4" class="small-muted">No tasks yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card" style="flex: 1; min-height: 0;">
+              <h3 style="margin:0 0 12px 0; flex-shrink: 0;">📢 Notifications</h3>
+              <div id="notificationsPanel" class="notifications">
+                <div id="notifEmpty" class="small-muted">No notifications.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ALERTS Section -->
+      <div data-section="alerts">
+        <div class="card" style="flex: 1; min-height: 0; display:flex; flex-direction:column;">
+          <h2 style="margin: 0 0 16px 0; flex-shrink: 0;">🚨 All SOS Alerts</h2>
+          
+          <!-- Filter/Stats Bar -->
+          <div style="display:flex; gap:10px; margin-bottom:16px; flex-shrink:0; flex-wrap:wrap;">
+            <button onclick="filterAlerts('all')" class="btn" id="filterAll" style="background:#00e0ff; color:#000; font-weight:600; padding:8px 16px; border-radius:6px; border:none; cursor:pointer;">📊 All Alerts</button>
+            <button onclick="filterAlerts('pending')" class="btn" id="filterPending" style="background:rgba(255,107,107,0.2); color:#ff6b6b; padding:8px 16px; border-radius:6px; border:1px solid rgba(255,107,107,0.4); cursor:pointer;">🔴 Pending</button>
+            <button onclick="filterAlerts('assigned')" class="btn" id="filterAssigned" style="background:rgba(251,191,36,0.2); color:#fbbf24; padding:8px 16px; border-radius:6px; border:1px solid rgba(251,191,36,0.4); cursor:pointer;">🟡 Assigned</button>
+            <button onclick="filterAlerts('rescued')" class="btn" id="filterRescued" style="background:rgba(74,222,128,0.2); color:#4ade80; padding:8px 16px; border-radius:6px; border:1px solid rgba(74,222,128,0.4); cursor:pointer;">✅ Resolved</button>
+          </div>
+
+          <!-- Alerts Container -->
+          <div id="alertsContainerFull" style="flex:1; overflow-y:auto; min-height:0; display:flex; flex-direction:column; gap:12px;">
+            <div id="alertsEmptyFull" class="small-muted" style="text-align:center; padding:20px;">No alerts yet.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VOLUNTEERS Section -->
+      <div data-section="volunteers">
+        <div class="card" style="flex: 1; min-height: 0;">
+          <h2 style="margin: 0 0 16px 0; flex-shrink: 0;">👥 Volunteer Management</h2>
+          <div id="volunteersContainerFull" style="flex:1;overflow-y:auto; min-height: 0; display:flex; flex-direction:column; gap:12px;">
+            <div id="volunteersEmptyFull" class="small-muted" style="text-align:center; padding:20px;">No volunteers yet.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TASKS Section -->
+      <div data-section="tasks">
+        <div class="card" style="flex: 1; min-height: 0; display:flex; flex-direction:column;">
+          <h2 style="margin: 0 0 16px 0; flex-shrink: 0;">📋 Task Management</h2>
+          
+          <div style="display:flex; gap:10px; margin-bottom:16px; flex-shrink: 0; flex-wrap:wrap;">
+            <button onclick="openTaskAssignmentModal()" class="btn btn-primary" style="padding:10px 16px; border-radius:6px;">➕ Assign New Task</button>
+            <button onclick="filterTasks('all')" class="btn" id="filterTaskAll" style="background:#00e0ff; color:#000; font-weight:600; padding:8px 16px; border-radius:6px; border:none; cursor:pointer;">📊 All Tasks</button>
+            <button onclick="filterTasks('unassigned')" class="btn" id="filterTaskUnassigned" style="background:rgba(255,107,107,0.2); color:#ff6b6b; padding:8px 16px; border-radius:6px; border:1px solid rgba(255,107,107,0.4); cursor:pointer;">⚠️ Unassigned</button>
+            <button onclick="filterTasks('assigned')" class="btn" id="filterTaskAssigned" style="background:rgba(251,191,36,0.2); color:#fbbf24; padding:8px 16px; border-radius:6px; border:1px solid rgba(251,191,36,0.4); cursor:pointer;">🟡 Assigned</button>
+            <button onclick="filterTasks('completed')" class="btn" id="filterTaskCompleted" style="background:rgba(74,222,128,0.2); color:#4ade80; padding:8px 16px; border-radius:6px; border:1px solid rgba(74,222,128,0.4); cursor:pointer;">✅ Completed</button>
+          </div>
+
+          <div id="tasksContainerFull" style="flex:1; overflow-y:auto; min-height:0; display:flex; flex-direction:column; gap:12px;">
+            <div id="tasksEmptyFull" class="small-muted" style="text-align:center; padding:20px;">No tasks yet.</div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Task Assignment Modal -->
+  <div id="assignTaskModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:1000; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
+    <div style="background:linear-gradient(135deg, rgba(7, 16, 33, 0.95), rgba(15, 42, 61, 0.95)); border-radius:16px; padding:28px; max-width:1000px; width:95%; box-shadow:0 20px 60px rgba(0, 224, 255, 0.2); border:1px solid rgba(0, 224, 255, 0.2); backdrop-filter:blur(10px); max-height:90vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+        <h2 style="margin:0; background: linear-gradient(90deg, #00e0ff, #ff007f); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">📋 Assign Task to Volunteer</h2>
+        <button onclick="closeAssignModal()" style="background:transparent; border:none; cursor:pointer; font-size:24px; color:#00e0ff;">✕</button>
+      </div>
+
+      <form id="taskAssignmentForm">
+        <div style="display:grid; grid-template-columns:1fr 1.5fr; gap:24px;">
+          <!-- LEFT COLUMN: Volunteer Selection & Details -->
+          <div>
+            <div style="background:rgba(0, 224, 255, 0.08); border:1px solid rgba(0, 224, 255, 0.3); border-radius:12px; padding:16px; margin-bottom:18px;">
+              <label style="display:block; margin-bottom:10px; color:#00e0ff; font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:0.5px;">👤 Select Volunteer</label>
+              <select id="volunteerSelect" style="width:100%; padding:12px; border-radius:8px; border:1px solid rgba(0,198,255,0.4); background:rgba(0, 224, 255, 0.05); color:#fff; font-family:inherit; transition: all 0.2s ease; cursor:pointer;">
+                <option value="">-- Choose Volunteer --</option>
+              </select>
+            </div>
+
+            <!-- Volunteer Details Card -->
+            <div id="volunteerDetailsCard" style="background:linear-gradient(135deg, rgba(0, 224, 255, 0.1), rgba(0, 224, 255, 0.05)); border:1px solid rgba(0, 224, 255, 0.3); border-radius:12px; padding:16px; display:none; max-height:600px; overflow-y:auto;">
+              <h3 style="margin:0 0 14px 0; color:#00e0ff; font-size:14px; text-transform:uppercase; letter-spacing:0.5px; display:flex; align-items:center; gap:8px;">
+                👤 Volunteer Profile
+              </h3>
+              
+              <!-- Personal Info Section -->
+              <div style="margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid rgba(0, 224, 255, 0.2);">
+                <div style="font-size:11px; color:#00e0ff; font-weight:600; text-transform:uppercase; margin-bottom:10px; opacity:0.8;">Personal Info</div>
+                <div style="padding:10px; background:rgba(0, 224, 255, 0.05); border-left:3px solid #00e0ff; border-radius:4px; margin-bottom:8px;">
+                  <div style="font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.3px;">Name</div>
+                  <div id="volDetailName" style="color:#fff; font-weight:600; font-size:14px;">-</div>
+                </div>
+                <div style="padding:10px; background:rgba(0, 224, 255, 0.05); border-left:3px solid #00e0ff; border-radius:4px; margin-bottom:8px;">
+                  <div style="font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.3px;">Email</div>
+                  <div id="volDetailEmail" style="color:#fff; font-weight:500; word-break:break-all; font-size:12px;">-</div>
+                </div>
+                <div style="padding:10px; background:rgba(0, 224, 255, 0.05); border-left:3px solid #00e0ff; border-radius:4px;">
+                  <div style="font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.3px;">Phone</div>
+                  <div id="volDetailPhone" style="color:#fff; font-weight:500; font-size:12px;">-</div>
+                </div>
+              </div>
+
+              <!-- Status & Performance Section -->
+              <div style="margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid rgba(0, 224, 255, 0.2);">
+                <div style="font-size:11px; color:#00e0ff; font-weight:600; text-transform:uppercase; margin-bottom:10px; opacity:0.8;">Status & Performance</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                  <div style="padding:10px; background:rgba(74, 222, 128, 0.1); border-left:3px solid #4ade80; border-radius:4px;">
+                    <div style="font-size:10px; color:var(--muted); text-transform:uppercase;">Status</div>
+                    <div id="volDetailStatus" style="color:#4ade80; font-weight:600; font-size:13px;">Active</div>
+                  </div>
+                  <div style="padding:10px; background:rgba(251, 191, 36, 0.1); border-left:3px solid #fbbf24; border-radius:4px;">
+                    <div style="font-size:10px; color:var(--muted); text-transform:uppercase;">Active Tasks</div>
+                    <div id="volDetailTasks" style="color:#fbbf24; font-weight:600; font-size:13px;">0</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Address & Location Section -->
+              <div style="margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid rgba(0, 224, 255, 0.2);">
+                <div style="font-size:11px; color:#00e0ff; font-weight:600; text-transform:uppercase; margin-bottom:10px; opacity:0.8;">Location</div>
+                <div style="padding:10px; background:rgba(0, 224, 255, 0.05); border-left:3px solid #00e0ff; border-radius:4px;">
+                  <div style="font-size:10px; color:var(--muted); text-transform:uppercase;">Address</div>
+                  <div id="volDetailAddress" style="color:#fff; font-weight:500; font-size:12px; line-height:1.4;">-</div>
+                </div>
+              </div>
+
+              <!-- Task History Section -->
+              <div>
+                <div style="font-size:11px; color:#00e0ff; font-weight:600; text-transform:uppercase; margin-bottom:10px; opacity:0.8;">Recent Tasks (Last 3)</div>
+                <div id="volDetailTasksList" style="display:flex; flex-direction:column; gap:8px; font-size:12px;">
+                  <div style="padding:8px; background:rgba(0, 224, 255, 0.03); border-radius:4px; color:var(--muted); text-align:center;">No tasks yet</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: Task Details -->
+          <div>
+            <!-- SOS Alert Selection -->
+            <div style="margin-bottom:18px;">
+              <label style="display:block; margin-bottom:8px; color:#00e0ff; font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:0.5px;">🚨 Task From Alert (Optional)</label>
+              <select id="sosAlertSelect" style="width:100%; padding:12px; border-radius:8px; border:1px solid rgba(0,198,255,0.4); background:rgba(0, 224, 255, 0.05); color:#fff; font-family:inherit; transition: all 0.2s ease; cursor:pointer;">
+                <option value="">-- Create Manual Task --</option>
+              </select>
+              <small style="display:block; margin-top:6px; color:var(--muted); font-size:12px;">📌 Select to auto-populate task details from alert</small>
+            </div>
+
+            <!-- Alert Details Preview -->
+            <div id="alertDetailsCard" style="background:rgba(255, 107, 107, 0.1); border:1px solid rgba(255, 107, 107, 0.3); border-radius:12px; padding:12px; margin-bottom:18px; display:none;">
+              <div style="font-size:12px; color:#ff6b6b; font-weight:600; margin-bottom:8px;">📍 Alert Details:</div>
+              <div id="alertDetailsContent" style="font-size:13px; color:#fff; line-height:1.6;"></div>
+            </div>
+
+            <!-- Task Title -->
+            <div style="margin-bottom:16px;">
+              <label style="display:block; margin-bottom:8px; color:#00e0ff; font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:0.5px;">📝 Task Title</label>
+              <input type="text" id="taskTitle" placeholder="e.g., Medical Assistance Required" style="width:100%; padding:12px; border-radius:8px; border:1px solid rgba(0,198,255,0.4); background:rgba(0, 224, 255, 0.05); color:#fff; font-family:inherit; transition: all 0.2s ease;">
+            </div>
+
+            <!-- Task Description -->
+            <div style="margin-bottom:16px;">
+              <label style="display:block; margin-bottom:8px; color:#00e0ff; font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:0.5px;">📄 Description</label>
+              <textarea id="taskDescription" rows="3" placeholder="Detailed description of the task..." style="width:100%; padding:12px; border-radius:8px; border:1px solid rgba(0,198,255,0.4); background:rgba(0, 224, 255, 0.05); color:#fff; font-family:inherit; resize:vertical; transition: all 0.2s ease;"></textarea>
+            </div>
+
+            <!-- Location & Deadline (2-column) -->
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">
+              <div>
+                <label style="display:block; margin-bottom:8px; color:#00e0ff; font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:0.5px;">📍 Location</label>
+                <input type="text" id="taskLocation" placeholder="Address/Area" style="width:100%; padding:12px; border-radius:8px; border:1px solid rgba(0,198,255,0.4); background:rgba(0, 224, 255, 0.05); color:#fff; font-family:inherit; transition: all 0.2s ease;">
+              </div>
+              <div>
+                <label style="display:block; margin-bottom:8px; color:#00e0ff; font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:0.5px;">⏰ Deadline</label>
+                <input type="date" id="taskDeadline" style="width:100%; padding:12px; border-radius:8px; border:1px solid rgba(0,198,255,0.4); background:rgba(0, 224, 255, 0.05); color:#fff; font-family:inherit; transition: all 0.2s ease;">
+              </div>
+            </div>
+
+            <!-- Priority Level -->
+            <div style="margin-bottom:20px;">
+              <label style="display:block; margin-bottom:8px; color:#00e0ff; font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:0.5px;">⚠️ Priority</label>
+              <select id="taskPriority" style="width:100%; padding:12px; border-radius:8px; border:1px solid rgba(0,198,255,0.4); background:rgba(0, 224, 255, 0.05); color:#fff; font-family:inherit; transition: all 0.2s ease; cursor:pointer;">
+                <option value="Low">🟢 Low</option>
+                <option value="Medium" selected>🟡 Medium</option>
+                <option value="High">🔴 High</option>
+                <option value="Critical">⚫ Critical</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Buttons -->
+        <div style="display:flex; gap:12px; justify-content:flex-end; margin-top:24px; border-top:1px solid rgba(0, 224, 255, 0.2); padding-top:20px;">
+          <button type="button" class="btn" style="background:rgba(255,255,255,0.1); color:#fff; padding:12px 24px; border-radius:8px; border:1px solid rgba(255,255,255,0.2); cursor:pointer; transition: all 0.2s ease;" onmouseover="this.style.background='rgba(255,255,255,0.15)'" onmouseout="this.style.background='rgba(255,255,255,0.1)'" onclick="closeAssignModal()">❌ Cancel</button>
+          <button type="submit" class="btn btn-primary" style="padding:12px 28px; border-radius:8px; border:0; cursor:pointer; font-weight:600; transition: all 0.2s ease; background:linear-gradient(90deg, #00e0ff, #0099cc);" onmouseover="this.style.transform='translateY(-2px); this.style.boxShadow='0 6px 20px rgba(0, 224, 255, 0.4)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='none'">✓ Assign Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create Volunteer Modal -->
+  <div id="createVolunteerModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:1000; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
+    <div style="background:linear-gradient(135deg, rgba(7, 16, 33, 0.95), rgba(15, 42, 61, 0.95)); border-radius:16px; padding:28px; max-width:400px; width:95%; box-shadow:0 20px 60px rgba(0, 224, 255, 0.2); border:1px solid rgba(0, 224, 255, 0.2); backdrop-filter:blur(10px);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+        <h2 style="margin:0; background: linear-gradient(90deg, #00e0ff, #ff007f); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">➕ Create Volunteer</h2>
+        <button onclick="closeCreateVolunteerModal()" style="background:transparent; border:none; cursor:pointer; font-size:24px; color:#00e0ff;">✕</button>
+      </div>
+
+      <form id="createVolForm" style="display:flex; flex-direction:column; gap:16px;">
+        <div>
+          <label style="display:block; margin-bottom:8px; color:#00e0ff; font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:0.5px;">📧 Email</label>
+          <input type="email" id="volCreateEmail" placeholder="volunteer@example.com" style="width:100%; padding:12px; border-radius:8px; border:1px solid rgba(0,198,255,0.4); background:rgba(0, 224, 255, 0.05); color:#fff; font-family:inherit; transition: all 0.2s ease;" required>
+        </div>
+
+        <div>
+          <label style="display:block; margin-bottom:8px; color:#00e0ff; font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:0.5px;">🔐 Password</label>
+          <input type="password" id="volCreatePassword" placeholder="min. 6 characters" style="width:100%; padding:12px; border-radius:8px; border:1px solid rgba(0,198,255,0.4); background:rgba(0, 224, 255, 0.05); color:#fff; font-family:inherit; transition: all 0.2s ease;" required>
+        </div>
+
+        <div style="display:flex; gap:12px; margin-top:12px;">
+          <button type="button" style="flex:1; padding:12px 24px; border-radius:8px; border:1px solid rgba(255,255,255,0.2); background:rgba(255,255,255,0.1); color:#fff; cursor:pointer; transition: all 0.2s ease; font-weight:600;" onmouseover="this.style.background='rgba(255,255,255,0.15)'" onmouseout="this.style.background='rgba(255,255,255,0.1)'" onclick="closeCreateVolunteerModal()">❌ Cancel</button>
+          <button type="button" style="flex:1; padding:12px 24px; border-radius:8px; border:0; background:linear-gradient(90deg, #00e0ff, #0099cc); color:#fff; cursor:pointer; transition: all 0.2s ease; font-weight:600;" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px rgba(0, 224, 255, 0.4)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='none'" onclick="submitCreateVolunteer()">✓ Create</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    /*********************
+     * ADMIN DASHBOARD CORE
+     * No dummy data — empty until you push live data via functions below
+     *********************/
+
+    // map + markers containers
+    let map, markers = {};
+
+    // in-memory stores (you may replace with live DB handlers)
+    const ALERTS = {};      // keyed by id => {id,name,message,lat,lng,status,...}
+    const VOLS = {};        // keyed by id => {id,name,phone,status}
+
+    // initialize map
+    function initMap() {
+      map = L.map('map', { zoomControl:true }).setView([13.0827, 80.2707], 6);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    }
+
+    // utility: unique id (for client-side)
+    function uid(prefix='u') {
+      return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+    }
+
+    // ========== ALERT API (use these from your live data source) ==========
+    // addAlert({ id?, name, message, latitude, longitude, status })
+    function addAlert(alert) {
+      const id = alert.id || uid('a');
+      ALERTS[id] = { id, ...alert };
+      renderAlertItem(id);
+      updateMarker(id);
+      updateStats();
+    }
+
+    // updateAlertStatus(id, status)
+    function updateAlertStatus(id, status) {
+      if (!ALERTS[id]) return;
+      ALERTS[id].status = status;
+      renderAlertItem(id);
+      updateMarker(id);
+      updateStats();
+    }
+
+    // remove alert
+    function removeAlert(id) {
+      if (!ALERTS[id]) return;
+      delete ALERTS[id];
+      // remove DOM and marker
+      const el = document.getElementById('alert-'+id);
+      if (el) el.remove();
+      if (markers[id]) { map.removeLayer(markers[id]); delete markers[id]; }
+      updateStats();
+    }
+
+    // render single alert in list
+    function renderAlertItem(id) {
+      const data = ALERTS[id];
+      const container = document.getElementById('alertsContainer');
+      const empty = document.getElementById('alertsEmpty');
+      if (empty) empty.remove();
+
+      let el = document.getElementById('alert-'+id);
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'alert-'+id;
+        el.className = 'alert-item';
+        container.prepend(el);
+      }
+      el.innerHTML = `
+        <div class="alert-meta">
+          <div style="display:flex;gap:10px;align-items:center">
+            <strong>${escapeHtml(data.name || 'Unknown')}</strong>
+            <span class="small-muted">${data.timestamp ? new Date(data.timestamp).toLocaleString() : ''}</span>
+          </div>
+          <div class="small-muted">${escapeHtml(data.message || '')}</div>
+          <div class="small-muted">${data.latitude && data.longitude ? (Number(data.latitude).toFixed(4) + ', ' + Number(data.longitude).toFixed(4)) : ''}</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+          <div class="small-muted">Status: <strong>${escapeHtml(data.status || 'Pending')}</strong></div>
+          <div>
+            ${data.status !== 'Rescued' ? `<button class="btn btn-primary" onclick="assignToVolunteer('${id}')">Assign</button>` : ''}
+            <button class="btn btn-danger" onclick="updateAlertStatus('${id}','Rescued')">Mark Rescued</button>
+          </div>
+        </div>
+      `;
+    }
+
+    // create/update marker
+    function updateMarker(id) {
+      const data = ALERTS[id];
+      if (!data || !data.latitude || !data.longitude) return;
+      // remove old marker
+      if (markers[id]) { map.removeLayer(markers[id]); delete markers[id]; }
+      const color = (data.status && data.status.toLowerCase() === 'rescued') ? 'green' : 'red';
+      const m = L.circle([data.latitude, data.longitude], { color, radius: 700, fillOpacity: 0.2 }).addTo(map);
+      m.bindPopup(`<b>${escapeHtml(data.name || 'Unknown')}</b><br>${escapeHtml(data.message || '')}<br>Status: ${escapeHtml(data.status || '')}`);
+      markers[id] = m;
+    }
+
+    // ========== VOLUNTEER API ==========
+    // addVolunteer({ id?, name, phone, status })
+    function addVolunteer(vol) {
+      const id = vol.id || uid('v');
+      VOLS[id] = { id, ...vol };
+      renderVolunteerTable();
+      updateStats();
+    }
+
+    function updateVolunteerStatus(id, status) {
+      if (!VOLS[id]) return;
+      VOLS[id].status = status;
+      renderVolunteerTable();
+      updateStats();
+    }
+
+    function renderVolunteerTable() {
+      const tbody = document.querySelector('#volTable tbody');
+      tbody.innerHTML = '';
+      const keys = Object.keys(VOLS);
+      if (keys.length === 0) {
+        const tr = document.createElement('tr');
+        tr.id = 'volEmpty';
+        tr.innerHTML = `<td colspan="4" class="small-muted">No volunteers. Use addVolunteer()</td>`;
+        tbody.appendChild(tr);
+        return;
+      }
+      keys.forEach(k => {
+        const v = VOLS[k];
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(v.name || '')}</td>
+          <td>${escapeHtml(v.phone || '')}</td>
+          <td>${escapeHtml(v.status || 'offline')}</td>
+          <td>
+            <button class="btn btn-primary" onclick="pingVolunteer('${k}')">Ping</button>
+            <button class="btn" style="background:#444;color:#fff" onclick="removeVolunteer('${k}')">Remove</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function removeVolunteer(id) {
+      delete VOLS[id];
+      renderVolunteerTable();
+      updateStats();
+    }
+
+    function pingVolunteer(id) {
+      const v = VOLS[id];
+      if (!v) return;
+      addNotification(`Ping sent to ${v.name} (${v.phone || 'no phone'})`);
+    }
+
+    // ========== NOTIFICATIONS API ==========
+    function addNotification(text, section = 'dashboard') {
+      const panel = document.getElementById('notificationsPanel');
+      const empty = document.getElementById('notifEmpty');
+      if (empty) empty.remove();
+      const el = document.createElement('div');
+      el.className = 'notif-item card';
+      el.setAttribute('data-section', section);
+      el.style.padding = '8px';
+      el.style.marginBottom = '6px';
+      el.style.maxWidth = '100%';
+      el.style.wordBreak = 'break-word';
+      el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div style="flex:1">${escapeHtml(text)}</div><div class="small-muted">${new Date().toLocaleTimeString()}</div></div>`;
+      panel.prepend(el);
+    }
+
+    // ========== ASSIGNMENT (select volunteer, create if none, then assign task) ==========
+    window.assignToVolunteer = async function(alertId) {
+      try {
+        // Store current alert ID for form submission
+        window.currentAlertId = alertId;
+
+        // Get alert details from DOM
+        const alertEl = document.querySelector(`[data-alert-id="${alertId}"]`);
+        if (!alertEl) {
+          alert('Alert not found');
+          return;
+        }
+
+        // Extract alert details
+        const alertName = alertEl.getAttribute('data-alert-name') || 'Unknown';
+        const alertLocation = alertEl.getAttribute('data-alert-location') || '';
+        const alertDescription = alertEl.getAttribute('data-alert-description') || '';
+
+        // Populate SOS alert selector
+        const sosSelect = document.getElementById('sosAlertSelect');
+        sosSelect.innerHTML = '<option value="">-- Select SOS Alert (optional) --</option>';
+        sosSelect.innerHTML += `<option value="alert-${alertId}" data-name="${alertName}" data-location="${alertLocation}" data-description="${alertDescription}">
+          ${alertName} - ${alertLocation}
+        </option>`;
+
+        // Populate volunteer selector
+        const volSelect = document.getElementById('volunteerSelect');
+        volSelect.innerHTML = '<option value="">-- Select Volunteer --</option>';
+
+        let volunteers = [];
+        if (window.getAllVolunteersAdmin) {
+          volunteers = await window.getAllVolunteersAdmin();
+        }
+
+        if (volunteers && volunteers.length > 0) {
+          volunteers.forEach(v => {
+            const option = document.createElement('option');
+            option.value = v.email;
+            option.textContent = v.email;
+            volSelect.appendChild(option);
+          });
+        }
+
+        // Handle SOS alert selection to auto-populate fields
+        const taskTitleInput = document.getElementById('taskTitle');
+        const taskDescInput = document.getElementById('taskDescription');
+        const taskLocInput = document.getElementById('taskLocation');
+
+        sosSelect.addEventListener('change', function() {
+          if (this.value) {
+            const selectedOption = this.options[this.selectedIndex];
+            taskTitleInput.value = 'Respond to: ' + selectedOption.getAttribute('data-name');
+            taskDescInput.value = selectedOption.getAttribute('data-description');
+            taskLocInput.value = selectedOption.getAttribute('data-location');
+          } else {
+            taskTitleInput.value = '';
+            taskDescInput.value = '';
+            taskLocInput.value = '';
+          }
+        });
+
+        // Pre-populate with current alert
+        sosSelect.value = `alert-${alertId}`;
+        sosSelect.dispatchEvent(new Event('change'));
+
+        // Set default deadline to 6 hours from now
+        const deadline = new Date(Date.now() + 1000 * 60 * 60 * 6);
+        document.getElementById('taskDeadline').valueAsDate = deadline;
+
+        // Show modal
+        document.getElementById('assignTaskModal').style.display = 'flex';
+
+      } catch (err) {
+        console.error('Error in assignToVolunteer:', err);
+        alert('Failed to open assignment form: ' + (err.message || err));
+      }
+    };
+
+    window.closeAssignModal = function() {
+      document.getElementById('assignTaskModal').style.display = 'none';
+      document.getElementById('taskAssignmentForm').reset();
+    };
+
+    // Handle form submission
+    document.addEventListener('DOMContentLoaded', function() {
+      const form = document.getElementById('taskAssignmentForm');
+      if (form) {
+        form.addEventListener('submit', async function(e) {
+          e.preventDefault();
+
+          const volunteerEmail = document.getElementById('volunteerSelect').value;
+          const taskTitle = document.getElementById('taskTitle').value;
+          const taskDesc = document.getElementById('taskDescription').value;
+          const taskLoc = document.getElementById('taskLocation').value;
+          const taskDeadline = document.getElementById('taskDeadline').value;
+          const taskPriority = document.getElementById('taskPriority').value;
+          const alertId = document.getElementById('sosAlertSelect').value;
+
+          // Validation
+          if (!volunteerEmail) {
+            alert('Please select a volunteer');
+            return;
+          }
+
+          if (!taskTitle) {
+            alert('Please enter a task title');
+            return;
+          }
+
+          if (!taskDesc) {
+            alert('Please enter a task description');
+            return;
+          }
+
+          if (!taskLoc) {
+            alert('Please enter a location');
+            return;
+          }
+
+          try {
+            const taskData = {
+              title: taskTitle,
+              description: taskDesc,
+              location: taskLoc,
+              deadline: taskDeadline || new Date().toISOString().split('T')[0],
+              assignedTo: volunteerEmail,
+              priority: taskPriority || 'Medium',
+              status: 'Pending',
+              createdAt: new Date().toISOString(),
+              alertId: alertId || null
+            };
+
+            if (!window.assignTaskAdmin) {
+              alert('Assignment not available');
+              return;
+            }
+
+            await window.assignTaskAdmin(taskData);
+            addNotification(`✅ Task assigned to ${volunteerEmail} with ${taskPriority} priority`, 'tasks');
+            window.closeAssignModal();
+
+          } catch (err) {
+            console.error('Error assigning task:', err);
+            alert('Failed to assign task: ' + (err.message || err));
+          }
+        });
+      }
+    });
+
+    // ========== METRICS & CHARTS ==========
+    let trendChart;
+    function initCharts() {
+      const ctx = document.getElementById('alertsTrend').getContext('2d');
+      trendChart = new Chart(ctx, {
+        type: 'line',
+        data: { labels: [], datasets: [{ label: 'Alerts', data: [], tension:0.3, borderColor:'#ff7a7a', backgroundColor:'rgba(255,122,122,0.08)' }] },
+        options: { responsive:true, plugins:{legend:{display:false}} , scales:{y:{beginAtZero:true}} }
+      });
+    }
+
+    function updateStats(){
+      const alerts = Object.values(ALERTS);
+      const active = alerts.filter(a => a.status !== 'Rescued').length;
+      const completed = alerts.filter(a => a.status === 'Rescued').length;
+      const volunteersActive = Object.values(VOLS).filter(v => v.status === 'online' || v.status === 'available').length;
+      document.getElementById('statActive').textContent = active;
+      document.getElementById('statCompleted').textContent = completed;
+      document.getElementById('statVolunteers').textContent = volunteersActive;
+
+      // update trend chart: push timestamped counts (simple)
+      if (trendChart) {
+        const t = new Date().toLocaleTimeString();
+        trendChart.data.labels.push(t);
+        trendChart.data.datasets[0].data.push(active + completed);
+        if (trendChart.data.labels.length > 20) { trendChart.data.labels.shift(); trendChart.data.datasets[0].data.shift(); }
+        trendChart.update();
+      }
+    }
+
+    // ========== RENDER ALL ==========
+    function renderAll() {
+      // re-render lists and markers (safe to call)
+      Object.keys(ALERTS).forEach(renderAlertItem);
+      renderVolunteerTable();
+      Object.keys(ALERTS).forEach(updateMarker);
+    
+    // ========== ASSIGNMENT (select volunteer, create if none, then assign task) ==========
+      updateStats();
+    }
+
+    // ========== small helpers ==========
+    function escapeHtml(s){ if (!s) return ''; return String(s).replace(/[&<>"']/g, (m)=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+    function openCreateAlert() {
+      // simple prompt flow — replace with a modal UI if desired
+      const name = prompt('Victim name (leave blank for anonymous):');
+      const message = prompt('Short message / issue:');
+      const lat = parseFloat(prompt('Latitude (e.g. 13.0827):', '13.0827'));
+      const lng = parseFloat(prompt('Longitude (e.g. 80.2707):', '80.2707'));
+      if (message) {
+        addAlert({ name, message, latitude: lat, longitude: lng, timestamp: new Date().toISOString(), status: 'Pending' });
+        addNotification('Manual alert created by admin');
+      }
+    }
+
+    // nav helper (scrolls to sections / can be extended)
+    function navTo(key) {
+      if (key === 'alerts') document.getElementById('alertsContainer').scrollIntoView({behavior:'smooth'});
+      if (key === 'volunteers') document.getElementById('volTable').scrollIntoView({behavior:'smooth'});
+      if (key === 'notifications') document.getElementById('notificationsPanel').scrollIntoView({behavior:'smooth'});
+      if (key === 'profile') window.scrollTo({top:0,behavior:'smooth'});
+    }
+
+    // small admin profile setter
+    function setAdminProfile({ name, initials, color }) {
+      document.getElementById('adminNameDisplay').textContent = name || 'Admin';
+      const avatar = document.getElementById('adminAvatar');
+      avatar.textContent = initials || (name ? name.split(' ').map(x=>x[0]).slice(0,2).join('') : 'A');
+      if (color) avatar.style.background = color;
+    }
+
+    // helper: update live clock
+    function startClock() {
+      const el = document.getElementById('liveClock');
+      setInterval(()=> el.textContent = new Date().toLocaleString(), 1000);
+    }
+
+    // ========== BOOTSTRAP UI ==========
+    (function boot() {
+      initMap();
+      initCharts();
+      startClock();
+      renderAll();
+      // Note: nothing added to ALERTS/VOLS by default — use the public APIs exposed below.
+    })();
+
+    /* ==========================
+       Public APIs (call these from your integration)
+       Example usage (from console or another script):
+         addAlert({ id:'a1', name:'Rahul', message:'Flood', latitude:13.08, longitude:80.27, status:'Pending' })
+         addVolunteer({ id:'v1', name:'Priya', phone:'9999999999', status:'available' })
+         addNotification('New SOS received from Chennai')
+         updateAlertStatus('a1','Rescued')
+    =========================== */
+    window.addAlert = addAlert;
+    window.updateAlertStatus = updateAlertStatus;
+    window.removeAlert = removeAlert;
+    window.addVolunteer = addVolunteer;
+    window.updateVolunteerStatus = updateVolunteerStatus;
+    window.removeVolunteer = removeVolunteer;
+    window.addNotification = addNotification;
+    window.setAdminProfile = setAdminProfile;
+    window.renderAll = renderAll;
+
+  </script>
+
+  <!-- frontend-backend sync helper (disabled) -->
+  <!-- frontend-api.js intentionally not included to avoid duplicate polling when using Firestore listeners -->
+
+  <!-- Firestore real-time integration -->
+  <script type="module">
+    import { listenToSOSAlerts, stopListeningToAlerts, updateSOSAlertStatus, deleteSOSAlert, formatTimestamp, formatLocation, requestNotificationPermission } from '../script/admin-dashboard-firestore.js';
+    import { getAllTasks } from '../script/firebase-tasks.js';
+    import { auth } from '../../firebase-config.js';
+    import { getFirestore, collection, onSnapshot, query } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js';
+
+    // Verify admin role
+    (async function() {
+      const role = localStorage.getItem('userRole');
+      if (role !== 'admin') {
+        window.location.href = './admin-login.html';
+        return;
+      }
+
+      // Request notification permission
+      requestNotificationPermission();
+
+      // Start listening to Firestore alerts
+      listenToSOSAlerts((alerts) => {
+        console.log('📡 Received alerts from Firestore:', alerts.length);
+        renderAlertsFromFirestore(alerts);
+      });
+
+      // Start listening to tasks for real-time updates
+      const db = getFirestore();
+      const tasksQuery = query(collection(db, 'tasks'));
+      onSnapshot(tasksQuery, (snapshot) => {
+        const tasks = [];
+        snapshot.forEach(doc => {
+          tasks.push({ id: doc.id, ...doc.data() });
+        });
+        console.log('📋 Tasks updated:', tasks.length);
+        // Render tasks table with new data
+        const tbody = document.querySelector('#tasksTable tbody');
+        tbody.innerHTML = '';
+        
+        if (tasks.length === 0) {
+          const tr = document.createElement('tr');
+          tr.id = 'tasksEmpty';
+          tr.innerHTML = '<td colspan="4" class="small-muted">No tasks yet.</td>';
+          tbody.appendChild(tr);
+          return;
+        }
+
+        tasks.forEach(task => {
+          const tr = document.createElement('tr');
+          const statusColor = task.status === 'Done' ? '#4ade80' : task.status === 'In Progress' ? '#fbbf24' : '#9fb2c6';
+          tr.innerHTML = `
+            <td>${escapeHtml(task.title)}</td>
+            <td>${escapeHtml(task.assignedTo)}</td>
+            <td style="color:${statusColor}; font-weight:600;">${task.status}</td>
+            <td><button class="btn" style="background:#444;color:#fff;padding:4px 8px;font-size:11px" onclick="deleteTaskAdmin('${task.id}')">Delete</button></td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }, (err) => {
+        console.error('❌ Error listening to tasks:', err);
+      });
+
+      // Set admin profile from current user
+      const currentUser = auth.currentUser;
+      if (currentUser) {
+        const nameparts = (currentUser.email || 'Admin').split('@')[0].split('.');
+        const display = nameparts.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+        window.setAdminProfile({
+          name: display,
+          initials: nameparts.map(p => p[0]).join('').toUpperCase(),
+          color: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
+        });
+      }
+
+      // Cleanup on page unload
+      window.addEventListener('beforeunload', stopListeningToAlerts);
+    })();
+
+    /**
+     * Render alerts from Firestore to dashboard
+     */
+    window.renderAlertsFromFirestore = function(alerts) {
+      // Store alerts globally for access in full view
+      window.allAlertsData = alerts;
+      
+      const container = document.getElementById('alertsContainer');
+      const empty = document.getElementById('alertsEmpty');
+      
+      if (alerts.length === 0) {
+        container.innerHTML = '<div id="alertsEmpty" class="small-muted">No active SOS alerts.</div>';
+        return;
+      }
+
+      if (empty) empty.remove();
+      container.innerHTML = '';
+
+      alerts.forEach((alert) => {
+        const div = document.createElement('div');
+        div.id = 'alert-' + alert.id;
+        div.className = 'alert-item';
+        div.dataset.alertId = alert.id;
+        div.setAttribute('data-alert-name', alert.name || 'Anonymous');
+        div.setAttribute('data-alert-location', alert.location || 'Unknown');
+        div.setAttribute('data-alert-description', alert.description || '');
+        div.setAttribute('data-alert-type', alert.disasterType || 'Unknown');
+
+        const statusColor = alert.status === 'Rescued' ? '#4ade80' : alert.status === 'Accepted' ? '#fbbf24' : '#ef4444';
+        const timeStr = formatTimestamp(alert.createdAt);
+
+        div.innerHTML = `
+          <div class="alert-meta">
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <strong style="color:#fff">${escapeHtml(alert.name || 'Anonymous')}</strong>
+              <span class="small-muted">${timeStr}</span>
+              <span class="small-muted" style="color:${statusColor};font-weight:600">${escapeHtml(alert.status || 'Pending')}</span>
+            </div>
+            <div class="small-muted"><strong>Type:</strong> ${escapeHtml(alert.disasterType || 'Unknown')}</div>
+            <div class="small-muted"><strong>Location:</strong> ${escapeHtml(alert.location || 'Unknown')}</div>
+            <div class="small-muted"><strong>Coordinates:</strong> ${formatLocation(alert.latitude, alert.longitude, alert.location)}</div>
+            <div class="small-muted"><strong>Description:</strong> ${escapeHtml(alert.description || '')}</div>
+            ${alert.phone ? `<div class="small-muted"><strong>Phone:</strong> ${escapeHtml(alert.phone)}</div>` : ''}
+          </div>
+
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;min-width:140px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+              ${alert.status !== 'Accepted' && alert.status !== 'Rescued' ? `<button class="btn btn-primary" onclick="acceptAlert('${alert.id}')">Accept</button>` : ''}
+              ${alert.status !== 'Rescued' ? `<button class="btn btn-primary" onclick="assignToVolunteer('${alert.id}')">Assign</button>` : ''}
+              ${alert.status !== 'Rescued' ? `<button class="btn btn-primary" onclick="markRescued('${alert.id}')">Rescued</button>` : ''}
+              <button class="btn btn-danger" onclick="deleteAlertFirestore('${alert.id}')">Delete</button>
+            </div>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+
+      // Update stats
+      updateStatsFromAlerts(alerts);
+    };
+
+    /**
+     * Update dashboard stats from alerts array
+     */
+    function updateStatsFromAlerts(alerts) {
+      const active = alerts.filter(a => a.status === 'Pending').length;
+      const accepted = alerts.filter(a => a.status === 'Accepted').length;
+      const rescued = alerts.filter(a => a.status === 'Rescued').length;
+      document.getElementById('statActive').textContent = active + accepted;
+      document.getElementById('statCompleted').textContent = rescued;
+    }
+
+    /**
+     * Accept alert
+     */
+    window.acceptAlert = async function(alertId) {
+      try {
+        await updateSOSAlertStatus(alertId, 'Accepted');
+        window.addNotification(`✅ Alert accepted: ${alertId}`, 'alerts');
+        
+        // Update the stored data locally to reflect change immediately
+        if (window.allAlertsData) {
+          const alert = window.allAlertsData.find(a => a.id === alertId);
+          if (alert) alert.status = 'Accepted';
+        }
+        
+        // Refresh the full view if it's visible
+        const currentFilter = document.querySelector('.filter-btn.active')?.dataset.filter || 'all';
+        window.loadAlertsUI(currentFilter);
+      } catch (err) {
+        console.error('Error accepting alert:', err);
+        alert('Failed to accept alert');
+      }
+    };
+
+    /**
+     * Mark alert as rescued
+     */
+    window.markRescued = async function(alertId) {
+      try {
+        await updateSOSAlertStatus(alertId, 'Rescued');
+        window.addNotification(`🎉 Alert marked as Rescued: ${alertId}`, 'alerts');
+        
+        // Update the stored data locally to reflect change immediately
+        if (window.allAlertsData) {
+          const alert = window.allAlertsData.find(a => a.id === alertId);
+          if (alert) alert.status = 'Rescued';
+        }
+        
+        // Refresh the full view if it's visible
+        const currentFilter = document.querySelector('.filter-btn.active')?.dataset.filter || 'all';
+        window.loadAlertsUI(currentFilter);
+      } catch (err) {
+        console.error('Error marking rescued:', err);
+        alert('Failed to mark as rescued');
+      }
+    };
+
+    /**
+     * Delete alert from Firestore
+     */
+    window.deleteAlertFirestore = async function(alertId) {
+      if (!confirm('Are you sure you want to delete this alert?')) return;
+      try {
+        await deleteSOSAlert(alertId);
+        
+        // Remove from stored data
+        if (window.allAlertsData) {
+          window.allAlertsData = window.allAlertsData.filter(a => a.id !== alertId);
+        }
+        
+        const el = document.getElementById('alert-' + alertId);
+        if (el) el.remove();
+        window.addNotification(`🗑️ Alert deleted: ${alertId}`, 'alerts');
+        
+        // Refresh the full view if it's visible
+        const currentFilter = document.querySelector('.filter-btn.active')?.dataset.filter || 'all';
+        window.loadAlertsUI(currentFilter);
+      } catch (err) {
+        console.error('Error deleting alert:', err);
+        alert('Failed to delete alert');
+      }
+    };
+
+    /**
+     * HTML escape helper
+     */
+    function escapeHtml(s) {
+      if (!s) return '';
+      return String(s).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[m]));
+    }
+
+    /**
+     * Volunteer Management Functions
+     */
+    window.openCreateVolunteerModal = function() {
+      document.getElementById('createVolunteerModal').style.display = 'flex';
+    };
+
+    window.closeCreateVolunteerModal = function() {
+      document.getElementById('createVolunteerModal').style.display = 'none';
+      document.getElementById('createVolForm').reset();
+    };
+
+    window.submitCreateVolunteer = async function() {
+      const email = document.getElementById('volCreateEmail').value.trim();
+      const password = document.getElementById('volCreatePassword').value.trim();
+
+      if (!email) {
+        alert('Please enter email');
+        return;
+      }
+      if (!password || password.length < 6) {
+        alert('Password must be at least 6 characters');
+        return;
+      }
+
+      try {
+        await window.createVolunteerFromAdmin(email, password);
+        window.addNotification(`✅ Volunteer created: ${email}`, 'volunteers');
+        window.closeCreateVolunteerModal();
+        window.loadVolunteersUI();
+      } catch (err) {
+        alert('Error creating volunteer: ' + err.message);
+      }
+    };
+
+    window.createNewVolunteerAdmin = async function(email, password) {
+      try {
+        const result = await window.createVolunteerFromAdmin(email, password);
+        window.addNotification(`✅ Volunteer created: ${email}`, 'volunteers');
+        // Reload volunteers list
+        window.loadVolunteersUI();
+      } catch (err) {
+        alert('Error creating volunteer: ' + err.message);
+      }
+    };
+
+    window.deleteVolunteerAdmin = async function(userId, email) {
+      if (!confirm(`Delete volunteer ${email}?`)) return;
+      try {
+        await window.deleteVolunteerFromAdmin(userId);
+        window.addNotification(`🗑️ Volunteer deleted: ${email}`, 'volunteers');
+        window.loadVolunteersUI();
+      } catch (err) {
+        alert('Error deleting volunteer: ' + err.message);
+      }
+    };
+
+    /**
+     * Task Assignment Functions
+     */
+    window.openTaskAssignmentModal = async function() {
+      try {
+        // Show the modal
+        document.getElementById('assignTaskModal').style.display = 'flex';
+        
+        // Clear previous form data
+        document.getElementById('taskAssignmentForm').reset();
+        document.getElementById('volunteerDetailsCard').style.display = 'none';
+        document.getElementById('alertDetailsCard').style.display = 'none';
+        
+        // Store all volunteers data for detail lookup
+        const volunteers = await window.getAllVolunteersAdmin();
+        window.volunteersDataMap = {};
+        volunteers.forEach(v => {
+          window.volunteersDataMap[v.email] = v;
+        });
+        
+        // Populate volunteer dropdown
+        const volSelect = document.getElementById('volunteerSelect');
+        volSelect.innerHTML = '<option value="">-- Choose Volunteer --</option>';
+        volunteers.forEach(v => {
+          const option = document.createElement('option');
+          option.value = v.email;
+          option.setAttribute('data-id', v.id || '');
+          option.setAttribute('data-phone', v.phone || '-');
+          option.textContent = `${v.name || v.email}`;
+          volSelect.appendChild(option);
+        });
+        
+        // Handle volunteer selection
+        volSelect.onchange = async function() {
+          if (this.value) {
+            const volData = window.volunteersDataMap[this.value];
+            if (volData) {
+              // Show volunteer details
+              document.getElementById('volunteerDetailsCard').style.display = 'block';
+              document.getElementById('volDetailName').textContent = volData.name || '-';
+              document.getElementById('volDetailEmail').textContent = volData.email || '-';
+              document.getElementById('volDetailPhone').textContent = volData.phone || '-';
+              document.getElementById('volDetailAddress').textContent = volData.address || volData.location || '-';
+              document.getElementById('volDetailStatus').textContent = volData.status || 'Active';
+              
+              // Count active tasks
+              let activeTasks = 0;
+              if (typeof TASKS !== 'undefined' && TASKS) {
+                Object.values(TASKS).forEach(task => {
+                  if (task.assignedTo === volData.email && task.status !== 'Done') {
+                    activeTasks++;
+                  }
+                });
+              }
+              document.getElementById('volDetailTasks').textContent = activeTasks;
+              
+              // Load recent tasks for this volunteer
+              try {
+                const allTasks = await window.getAllTasksAdmin();
+                const volTasks = allTasks.filter(t => t.assignedTo === volData.email).slice(0, 3);
+                
+                const tasksList = document.getElementById('volDetailTasksList');
+                if (volTasks.length === 0) {
+                  tasksList.innerHTML = '<div style="padding:8px; background:rgba(0, 224, 255, 0.03); border-radius:4px; color:var(--muted); text-align:center;">No tasks assigned yet</div>';
+                } else {
+                  tasksList.innerHTML = volTasks.map(task => `
+                    <div style="padding:8px; background:rgba(0, 224, 255, 0.05); border-left:2px solid ${task.status === 'Done' ? '#4ade80' : task.status === 'In Progress' ? '#fbbf24' : '#9fb2c6'}; border-radius:4px;">
+                      <div style="color:#fff; font-weight:500; font-size:11px;">${escapeHtml(task.title)}</div>
+                      <div style="color:var(--muted); font-size:10px; margin-top:2px;">Status: <span style="color:${task.status === 'Done' ? '#4ade80' : task.status === 'In Progress' ? '#fbbf24' : '#9fb2c6'};">${task.status}</span></div>
+                    </div>
+                  `).join('');
+                }
+              } catch (err) {
+                console.error('Error loading volunteer tasks:', err);
+              }
+            }
+          } else {
+            document.getElementById('volunteerDetailsCard').style.display = 'none';
+          }
+        };
+        
+        // Populate alerts dropdown from ALERTS object
+        const alertSelect = document.getElementById('sosAlertSelect');
+        alertSelect.innerHTML = '<option value="">-- Create Manual Task --</option>';
+        
+        if (typeof ALERTS !== 'undefined' && ALERTS) {
+          Object.keys(ALERTS).forEach(alertId => {
+            const alert = ALERTS[alertId];
+            if (alert && alert.status !== 'Rescued') {
+              const option = document.createElement('option');
+              option.value = alertId;
+              option.setAttribute('data-full-alert', JSON.stringify(alert));
+              option.textContent = `${alert.message || 'SOS Alert'} - ${alert.location || 'Unknown location'}`;
+              alertSelect.appendChild(option);
+            }
+          });
+        }
+        
+        // Auto-populate task details from alert when selected
+        alertSelect.onchange = function() {
+          if (this.value) {
+            try {
+              const selected = this.options[this.selectedIndex];
+              const alertData = JSON.parse(selected.getAttribute('data-full-alert'));
+              
+              // Populate task fields from alert
+              document.getElementById('taskTitle').value = alertData.message || 'SOS Response Task';
+              document.getElementById('taskDescription').value = alertData.message || '';
+              document.getElementById('taskLocation').value = alertData.location || '';
+              
+              // Show alert details card
+              document.getElementById('alertDetailsCard').style.display = 'block';
+              let alertHTML = `
+                <div style="font-size:12px; line-height:1.8;">
+                  <div><strong>📍 Location:</strong> ${escapeHtml(alertData.location || 'Unknown')}</div>
+                  <div><strong>⏰ Time:</strong> ${alertData.timestamp ? new Date(alertData.timestamp).toLocaleString() : 'Unknown'}</div>
+                  <div><strong>👤 Caller:</strong> ${escapeHtml(alertData.callerName || 'Unknown')}</div>
+                  <div><strong>📞 Phone:</strong> ${escapeHtml(alertData.callerPhone || 'Unknown')}</div>
+                  <div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,107,107,0.3);"><strong>📝 Message:</strong> ${escapeHtml(alertData.message || 'No details')}</div>
+                </div>
+              `;
+              document.getElementById('alertDetailsContent').innerHTML = alertHTML;
+              
+              // Set priority based on alert status
+              if (alertData.priority === 'High' || alertData.status === 'Critical') {
+                document.getElementById('taskPriority').value = 'High';
+              }
+            } catch (err) {
+              console.error('Error parsing alert:', err);
+              document.getElementById('alertDetailsCard').style.display = 'none';
+            }
+          } else {
+            document.getElementById('alertDetailsCard').style.display = 'none';
+          }
+        };
+        
+      } catch (err) {
+        console.error('Error opening task modal:', err);
+        alert('Failed to load volunteers/alerts: ' + err.message);
+      }
+    };
+
+    window.assignTaskAdmin = async function(taskData) {
+      try {
+        const result = await window.assignTask(taskData);
+        window.addNotification(`📋 Task assigned: ${taskData.title} → ${taskData.assignedTo}`, 'tasks');
+        window.loadTasksUI();
+      } catch (err) {
+        alert('Error assigning task: ' + err.message);
+      }
+    };
+
+    window.deleteTaskAdmin = async function(taskId) {
+      if (!confirm('Delete this task?')) return;
+      try {
+        await window.deleteTaskFromAdmin(taskId);
+        window.addNotification(`🗑️ Task deleted`, 'tasks');
+        window.loadTasksUI();
+      } catch (err) {
+        alert('Error deleting task: ' + err.message);
+      }
+    };
+
+    window.loadTasksUI = async function() {
+      const tasks = await window.getAllTasksAdmin();
+      const tbody = document.querySelector('#tasksTable tbody');
+      tbody.innerHTML = '';
+
+      if (tasks.length === 0) {
+        const tr = document.createElement('tr');
+        tr.id = 'tasksEmpty';
+        tr.innerHTML = '<td colspan="4" class="small-muted">No tasks yet.</td>';
+        tbody.appendChild(tr);
+        return;
+      }
+
+      tasks.forEach(task => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(task.title)}</td>
+          <td>${escapeHtml(task.assignedTo)}</td>
+          <td style="color:${task.status === 'Done' ? '#4ade80' : task.status === 'In Progress' ? '#fbbf24' : '#9fb2c6'}">${task.status}</td>
+          <td><button class="btn" style="background:#444;color:#fff;padding:4px 8px;font-size:11px" onclick="deleteTaskAdmin('${task.id}')">Delete</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    };
+
+    window.loadVolunteersUI = async function() {
+      const volunteers = await window.getAllVolunteersAdmin();
+      const tbody = document.querySelector('#volTable tbody');
+      tbody.innerHTML = '';
+
+      if (volunteers.length === 0) {
+        const tr = document.createElement('tr');
+        tr.id = 'volEmpty';
+        tr.innerHTML = '<td colspan="3" class="small-muted">No volunteers yet.</td>';
+        tbody.appendChild(tr);
+        return;
+      }
+
+      volunteers.forEach(vol => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(vol.email)}</td>
+          <td>${vol.tasksAssigned?.length || 0} tasks</td>
+          <td><button class="btn btn-danger" style="padding:4px 8px;font-size:11px" onclick="deleteVolunteerAdmin('${vol.id}', '${vol.email}')">Delete</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    };
+
+    // Load and display all volunteers with full details
+    window.loadVolunteersFullUI = async function() {
+      const container = document.getElementById('volunteersContainerFull');
+      if (!container) return;
+
+      const volunteers = await window.getAllVolunteersAdmin();
+
+      if (volunteers.length === 0) {
+        container.innerHTML = '<div id="volunteersEmptyFull" class="small-muted" style="text-align:center; padding:20px;">No volunteers yet.</div>';
+        return;
+      }
+
+      container.innerHTML = '';
+      
+      for (const volunteer of volunteers) {
+        const volDiv = document.createElement('div');
+        volDiv.className = 'volunteer-card-full';
+        volDiv.style.cssText = 'background:rgba(255,255,255,0.02); border:1px solid rgba(0,198,255,0.2); border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:12px;';
+
+        // Get tasks for this volunteer
+        const tasksData = await window.getAllTasksAdmin();
+        const volunteerTasks = tasksData.filter(t => t.assignedTo === volunteer.id);
+
+        // Personal Info
+        let personalInfo = `
+          <div style="border-bottom:1px solid rgba(0,198,255,0.2); padding-bottom:12px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+              <div>
+                <div style="font-size:11px; color:var(--muted); text-transform:uppercase; margin-bottom:4px;">👤 Name</div>
+                <div style="color:#fff; font-weight:600; font-size:14px;">${escapeHtml(volunteer.displayName || volunteer.email)}</div>
+              </div>
+              <div>
+                <div style="font-size:11px; color:var(--muted); text-transform:uppercase; margin-bottom:4px;">📧 Email</div>
+                <div style="color:#fff; font-weight:500; font-size:13px; word-break:break-all;">${escapeHtml(volunteer.email)}</div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        // Tasks section
+        let tasksHtml = '<div style="padding-top:12px;"><div style="font-size:12px; color:#00e0ff; font-weight:600; margin-bottom:10px;">📋 Allocated Tasks (' + volunteerTasks.length + ')</div>';
+
+        if (volunteerTasks.length === 0) {
+          tasksHtml += '<div style="color:var(--muted); font-size:12px; padding:10px; background:rgba(255,107,107,0.05); border-left:2px solid #ff6b6b; border-radius:4px;">No tasks assigned</div>';
+        } else {
+          tasksHtml += '<div style="display:flex; flex-direction:column; gap:8px;">';
+          volunteerTasks.forEach(task => {
+            const statusColor = task.status === 'Done' ? '#4ade80' : task.status === 'In Progress' ? '#fbbf24' : '#b0b0b0';
+            const statusBg = task.status === 'Done' ? 'rgba(74,222,128,0.1)' : task.status === 'In Progress' ? 'rgba(251,191,36,0.1)' : 'rgba(176,176,176,0.1)';
+            
+            tasksHtml += `
+              <div style="background:${statusBg}; border-left:3px solid ${statusColor}; border-radius:6px; padding:10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div style="flex:1; min-width:0;">
+                  <div style="font-weight:600; color:#fff; font-size:13px; margin-bottom:4px;">${escapeHtml(task.title || 'Untitled')}</div>
+                  <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">${escapeHtml(task.description || 'No description')}</div>
+                  <div style="font-size:11px; color:var(--muted);">📍 ${escapeHtml(task.location || 'N/A')}</div>
+                </div>
+                <div style="display:flex; gap:4px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end;">
+                  <button class="btn" style="padding:4px 8px; font-size:10px; background:${task.status === 'Not Started' ? '#6b7280' : 'rgba(255,255,255,0.1)'}; color:#fff; border:none; border-radius:4px; cursor:pointer;" onclick="updateTaskStatus('${task.id}', 'Not Started')">Not Started</button>
+                  <button class="btn" style="padding:4px 8px; font-size:10px; background:${task.status === 'In Progress' ? '#fbbf24' : 'rgba(255,255,255,0.1)'}; color:#000; border:none; border-radius:4px; cursor:pointer;" onclick="updateTaskStatus('${task.id}', 'In Progress')">In Progress</button>
+                  <button class="btn" style="padding:4px 8px; font-size:10px; background:${task.status === 'Done' ? '#4ade80' : 'rgba(255,255,255,0.1)'}; color:#000; border:none; border-radius:4px; cursor:pointer;" onclick="updateTaskStatus('${task.id}', 'Done')">Done</button>
+                </div>
+              </div>
+            `;
+          });
+          tasksHtml += '</div>';
+        }
+        tasksHtml += '</div>';
+
+        volDiv.innerHTML = personalInfo + tasksHtml + `<div style="display:flex; gap:8px; margin-top:8px; padding-top:8px; border-top:1px solid rgba(0,198,255,0.2);"><button class="btn btn-danger" style="padding:6px 12px; font-size:11px;" onclick="deleteVolunteerAdmin('${volunteer.id}', '${escapeHtml(volunteer.email)}')">🗑️ Delete</button></div>`;
+        
+        container.appendChild(volDiv);
+      }
+    };
+
+    // Load all tasks for admin
+    window.getAllTasksAdmin = async function() {
+      try {
+        return await window.getAllTasksFromAdmin();
+      } catch (err) {
+        console.error('Error loading tasks:', err);
+        return [];
+      }
+    };
+
+    // Update task status
+    window.updateTaskStatus = async function(taskId, newStatus) {
+      try {
+        await window.updateTaskStatusFromAdmin(taskId, newStatus);
+        window.addNotification(`✅ Task status updated to: ${newStatus}`, 'tasks');
+        window.loadVolunteersFullUI();
+      } catch (err) {
+        console.error('Error updating task status:', err);
+        alert('Failed to update task status');
+      }
+    };
+
+    // Load and display all alerts with full details
+    window.loadAlertsUI = async function(filter = 'all') {
+      const container = document.getElementById('alertsContainerFull');
+      if (!container) return;
+
+      // Get alerts from stored data
+      const alerts = window.allAlertsData || [];
+
+      if (alerts.length === 0) {
+        container.innerHTML = '<div id="alertsEmptyFull" class="small-muted" style="text-align:center; padding:20px;">No alerts yet.</div>';
+        return;
+      }
+
+      let filteredAlerts = alerts;
+
+      // Apply filter - Note: status values are 'Pending', 'Accepted', 'Rescued'
+      if (filter === 'pending') {
+        filteredAlerts = alerts.filter(a => a.status === 'Pending');
+      } else if (filter === 'assigned') {
+        filteredAlerts = alerts.filter(a => a.status === 'Accepted');
+      } else if (filter === 'rescued') {
+        filteredAlerts = alerts.filter(a => a.status === 'Rescued');
+      }
+
+      if (filteredAlerts.length === 0) {
+        container.innerHTML = '<div id="alertsEmptyFull" class="small-muted" style="text-align:center; padding:20px;">No alerts found.</div>';
+        return;
+      }
+
+      container.innerHTML = '';
+      filteredAlerts.forEach(alert => {
+        const statusColor = alert.status === 'Rescued' ? '#4ade80' : alert.status === 'Accepted' ? '#fbbf24' : '#ff6b6b';
+        const statusIcon = alert.status === 'Rescued' ? '✅' : alert.status === 'Accepted' ? '🟡' : '🔴';
+        
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'alert-card-full';
+        
+        // Format date from Firestore timestamp
+        let dateStr = 'Unknown';
+        if (alert.createdAt) {
+          const date = alert.createdAt.toDate ? alert.createdAt.toDate() : new Date(alert.createdAt);
+          dateStr = date.toLocaleString();
+        }
+        
+        alertDiv.innerHTML = `
+          <div class="alert-header-full">
+            <div class="alert-title-full">🚨 ${escapeHtml(alert.message || alert.description || 'SOS Alert')}</div>
+            <span class="alert-badge-full" style="background: rgba(255,107,107,0.2); color: ${statusColor};">${statusIcon} ${alert.status}</span>
+          </div>
+          <div class="alert-details-full">
+            <div class="alert-detail-item">
+              <div class="alert-detail-label">📍 Location</div>
+              <div class="alert-detail-value">${escapeHtml(alert.location || 'Unknown')}</div>
+            </div>
+            <div class="alert-detail-item">
+              <div class="alert-detail-label">👤 Caller</div>
+              <div class="alert-detail-value">${escapeHtml(alert.name || alert.callerName || 'Anonymous')}</div>
+            </div>
+            <div class="alert-detail-item">
+              <div class="alert-detail-label">📞 Phone</div>
+              <div class="alert-detail-value">${escapeHtml(alert.phone || alert.callerPhone || '-')}</div>
+            </div>
+            <div class="alert-detail-item">
+              <div class="alert-detail-label">⏰ Time</div>
+              <div class="alert-detail-value">${dateStr}</div>
+            </div>
+            <div class="alert-detail-item">
+              <div class="alert-detail-label">🆘 Type</div>
+              <div class="alert-detail-value">${escapeHtml(alert.disasterType || 'General')}</div>
+            </div>
+            <div class="alert-detail-item">
+              <div class="alert-detail-label">📍 Coordinates</div>
+              <div class="alert-detail-value">${alert.latitude && alert.longitude ? `${alert.latitude.toFixed(4)}, ${alert.longitude.toFixed(4)}` : 'N/A'}</div>
+            </div>
+          </div>
+          <div style="padding:10px; background:rgba(255,107,107,0.05); border-left:2px solid #ff6b6b; border-radius:4px; margin-top:10px;">
+            <div class="alert-detail-label">📝 Message</div>
+            <div class="alert-detail-value">${escapeHtml(alert.message || alert.description || 'No details')}</div>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            ${alert.status !== 'Accepted' ? `<button class="btn btn-primary" style="padding:6px 12px; font-size:11px;" onclick="acceptAlert('${alert.id}')">✓ Accept</button>` : ''}
+            ${alert.status !== 'Rescued' ? `<button class="btn btn-primary" style="padding:6px 12px; font-size:11px;" onclick="assignToVolunteer('${alert.id}')">📋 Assign</button>` : ''}
+            ${alert.status !== 'Rescued' ? `<button class="btn btn-primary" style="padding:6px 12px; font-size:11px;" onclick="markRescued('${alert.id}')">✅ Rescued</button>` : ''}
+            <button class="btn btn-danger" style="padding:6px 12px; font-size:11px;" onclick="deleteAlertFirestore('${alert.id}')">🗑️ Delete</button>
+          </div>
+        `;
+        container.appendChild(alertDiv);
+      });
+    };
+
+    // Load and display all tasks with volunteer details
+    window.loadTasksFullUI = async function(filter = 'all') {
+      const container = document.getElementById('tasksContainerFull');
+      if (!container) return;
+
+      try {
+        const tasks = await window.getAllTasksAdmin();
+        const volunteers = await window.getAllVolunteersAdmin();
+        
+        if (!tasks || tasks.length === 0) {
+          container.innerHTML = '<div id="tasksEmptyFull" class="small-muted" style="text-align:center; padding:20px;">No tasks yet.</div>';
+          return;
+        }
+
+        let filteredTasks = tasks;
+
+        // Apply filter
+        if (filter === 'unassigned') {
+          filteredTasks = tasks.filter(t => !t.assignedTo);
+        } else if (filter === 'assigned') {
+          filteredTasks = tasks.filter(t => t.assignedTo && t.status !== 'Done');
+        } else if (filter === 'completed') {
+          filteredTasks = tasks.filter(t => t.status === 'Done');
+        }
+
+        if (filteredTasks.length === 0) {
+          container.innerHTML = '<div id="tasksEmptyFull" class="small-muted" style="text-align:center; padding:20px;">No tasks found.</div>';
+          return;
+        }
+
+        container.innerHTML = '';
+        filteredTasks.forEach(task => {
+          const statusColor = task.status === 'Done' ? '#4ade80' : task.status === 'In Progress' ? '#fbbf24' : '#9fb2c6';
+          const statusIcon = task.status === 'Done' ? '✅' : task.status === 'In Progress' ? '⏳' : '⏸️';
+          
+          // Find volunteer info
+          const volunteerInfo = volunteers.find(v => v.email === task.assignedTo);
+          
+          const taskDiv = document.createElement('div');
+          taskDiv.className = 'task-card-full';
+          taskDiv.innerHTML = `
+            <div class="task-header-full">
+              <div class="task-title-full">${escapeHtml(task.title)}</div>
+              <span class="task-status-badge" style="background: rgba(${statusColor === '#4ade80' ? '74,222,128' : statusColor === '#fbbf24' ? '251,191,36' : '159,178,198'},0.2); color: ${statusColor};">${statusIcon} ${task.status}</span>
+            </div>
+            <div class="task-details-grid">
+              <div class="task-detail-item">
+                <div class="task-detail-label">📝 Title</div>
+                <div class="task-detail-value">${escapeHtml(task.title)}</div>
+              </div>
+              <div class="task-detail-item">
+                <div class="task-detail-label">📍 Location</div>
+                <div class="task-detail-value">${escapeHtml(task.location || '-')}</div>
+              </div>
+              <div class="task-detail-item">
+                <div class="task-detail-label">⏰ Deadline</div>
+                <div class="task-detail-value">${task.deadline ? new Date(task.deadline).toLocaleDateString() : '-'}</div>
+              </div>
+              <div class="task-detail-item">
+                <div class="task-detail-label">⚠️ Priority</div>
+                <div class="task-detail-value">${escapeHtml(task.priority || 'Medium')}</div>
+              </div>
+            </div>
+            <div style="padding:10px; background:rgba(0,224,255,0.05); border-left:2px solid #00e0ff; border-radius:4px; margin-top:10px; margin-bottom:10px;">
+              <div class="task-detail-label">📄 Description</div>
+              <div class="task-detail-value">${escapeHtml(task.description || 'No description')}</div>
+            </div>
+            ${task.assignedTo ? `
+              <div class="volunteer-info-badge">
+                <div class="volunteer-info-label">👤 Assigned To</div>
+                <div class="volunteer-info-value">${escapeHtml(task.assignedTo)}</div>
+                ${volunteerInfo ? `
+                  <div style="margin-top:6px; font-size:11px; color:#fff;">
+                    📞 ${escapeHtml(volunteerInfo.phone || '-')} | Status: ${escapeHtml(volunteerInfo.status || 'Active')}
+                  </div>
+                ` : ''}
+              </div>
+            ` : `
+              <div style="padding:10px; background:rgba(255,107,107,0.1); border-left:3px solid #ff6b6b; border-radius:4px; margin-top:10px;">
+                <div style="font-size:11px; color:var(--muted); text-transform:uppercase;">⚠️ Unassigned</div>
+                <button onclick="openTaskAssignmentModal()" class="btn btn-primary" style="margin-top:8px; padding:6px 12px; font-size:11px;">Assign Now</button>
+              </div>
+            `}
+          `;
+          container.appendChild(taskDiv);
+        });
+      } catch (err) {
+        console.error('Error loading tasks:', err);
+        container.innerHTML = '<div class="small-muted" style="text-align:center; padding:20px;">Error loading tasks</div>';
+      }
+    };
+
+    // Filter functions
+    window.filterAlerts = function(filter) {
+      // Update button states
+      document.getElementById('filterAll').style.opacity = filter === 'all' ? '1' : '0.6';
+      document.getElementById('filterPending').style.opacity = filter === 'pending' ? '1' : '0.6';
+      document.getElementById('filterAssigned').style.opacity = filter === 'assigned' ? '1' : '0.6';
+      document.getElementById('filterRescued').style.opacity = filter === 'rescued' ? '1' : '0.6';
+      
+      window.loadAlertsUI(filter);
+    };
+
+    window.filterTasks = function(filter) {
+      // Update button states
+      document.getElementById('filterTaskAll').style.opacity = filter === 'all' ? '1' : '0.6';
+      document.getElementById('filterTaskUnassigned').style.opacity = filter === 'unassigned' ? '1' : '0.6';
+      document.getElementById('filterTaskAssigned').style.opacity = filter === 'assigned' ? '1' : '0.6';
+      document.getElementById('filterTaskCompleted').style.opacity = filter === 'completed' ? '1' : '0.6';
+      
+      window.loadTasksFullUI(filter);
+    };
+
+  </script>
+
+  <!-- Admin Tasks Management Module -->
+  <script type="module">
+    import { 
+      createVolunteer, 
+      getAllVolunteers, 
+      deleteVolunteer 
+    } from '../script/firebase-volunteers.js';
+    import { 
+      assignTaskToVolunteer, 
+      getAllTasks, 
+      deleteTask,
+      updateTaskStatus 
+    } from '../script/firebase-tasks.js';
+
+    // Expose functions to global scope
+    window.createVolunteerFromAdmin = createVolunteer;
+    window.deleteVolunteerFromAdmin = deleteVolunteer;
+    window.assignTask = assignTaskToVolunteer;
+    window.deleteTaskFromAdmin = deleteTask;
+    window.getAllVolunteersAdmin = getAllVolunteers;
+    window.getAllTasksAdmin = getAllTasks;
+    window.getAllTasksFromAdmin = getAllTasks;
+    window.updateTaskStatusFromAdmin = updateTaskStatus;
+
+    // Section Navigation
+    window.navTo = function(section) {
+      // Hide all sections
+      document.querySelectorAll('[data-section]').forEach(s => {
+        s.style.display = 'none';
+      });
+      
+      // Show selected section
+      const target = document.querySelector(`[data-section="${section}"]`);
+      if (target) {
+        if (section === 'dashboard') {
+          target.style.display = 'grid';
+        } else {
+          target.style.display = 'block';
+        }
+        
+        // Load data for specific sections
+        if (section === 'alerts') {
+          window.loadAlertsUI('all');
+        } else if (section === 'tasks') {
+          window.loadTasksFullUI('all');
+        } else if (section === 'volunteers') {
+          window.loadVolunteersFullUI();
+        }
+      }
+    };
+
+    // Logout
+    window.logout = function() {
+      localStorage.clear();
+      sessionStorage.clear();
+      window.location.href = 'admin-login.html';
+    };
+
+    // Notifications toggle
+    window.toggleNotifications = function() {
+      alert('Notifications feature coming soon!');
+    };
+
+    // Initialize UI on load
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        console.log('📋 Admin module: Loading initial data...');
+        
+        console.log('👥 Fetching volunteers...');
+        await window.loadVolunteersUI();
+        console.log('✅ Volunteers loaded');
+        
+        console.log('📝 Fetching tasks...');
+        await window.loadTasksUI();
+        console.log('✅ Tasks loaded');
+        
+        console.log('✅ Admin dashboard initialized');
+        
+        // Setup notification click handlers
+        const notifPanel = document.querySelector('.notifications');
+        if (notifPanel) {
+          notifPanel.addEventListener('click', (e) => {
+            const notifItem = e.target.closest('.notif-item');
+            if (notifItem) {
+              const section = notifItem.getAttribute('data-section') || 'dashboard';
+              window.navTo(section);
+            }
+          });
+        }
+      } catch (err) {
+        console.error('❌ Admin module init error:', err);
+        alert('Failed to load admin data. Check console for details.');
+      }
+    });
+  </script>
+
+  <button id="lang-toggle" class="lang-btn" title="Switch Language">தமிழ்</button>
+  <script type="module" src="../script/lang.js"></script>
+</body>
+</html>

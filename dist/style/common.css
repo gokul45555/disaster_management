@@ -1,0 +1,42 @@
+/* common.css — design tokens and utilities */
+:root{
+  --bg-1: #0f2027;
+  --bg-2: #102542;
+  --accent-start: #00c6ff;
+  --accent-end: #0072ff;
+  --accent-2-start: #00e0ff;
+  --accent-2-end: #ff007f;
+  --muted: #9fb2c6;
+  --glass: rgba(255,255,255,0.04);
+  --card-shadow: 0 8px 30px rgba(2,6,23,0.6);
+  --surface: rgba(255,255,255,0.02);
+  --radius: 12px;
+}
+
+/* Base reset and typography */
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:Poppins,Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;color:#e6f0f6;background:linear-gradient(135deg,var(--bg-1),var(--bg-2));-webkit-font-smoothing:antialiased}
+
+a{color:var(--accent-start);text-decoration:none}
+button{font-family:inherit}
+
+/* Topbar used across pages */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:transparent}
+.lang-btn{background:transparent;border:0;cursor:pointer}
+
+/* Generic card */
+.card{background:var(--glass);border-radius:var(--radius);padding:12px;box-shadow:var(--card-shadow);backdrop-filter:blur(8px)}
+
+/* Utility classes */
+.hidden{display:none}
+.small-muted{color:var(--muted);font-size:13px}
+.btn{padding:8px 12px;border-radius:10px;border:0;cursor:pointer;color:#fff}
+.btn-primary{background:linear-gradient(90deg,var(--accent-start),var(--accent-end))}
+.btn-danger{background:linear-gradient(90deg,#ff416c,#ff4b2b)}
+
+/* Forms */
+.input-group{display:flex;align-items:center;margin:12px 0;background:rgba(255,255,255,0.06);padding:8px;border-radius:10px}
+.input-group input,.input-group select,.input-group textarea{flex:1;background:transparent;border:0;outline:none;color:#fff}
+
+/* Responsive helpers */
+@media (max-width:700px){.container{padding:18px}}

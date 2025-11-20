@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Volunteer Login | Disaster Relief</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      height: 100vh;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+    }
+
+    .login-container {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(15px);
+      border-radius: 20px;
+      padding: 40px 50px;
+      width: 90%;
+      max-width: 400px;
+      text-align: center;
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.6);
+      animation: fadeIn 1s ease;
+    }
+
+    @keyframes fadeIn {
+      from {opacity: 0; transform: translateY(30px);}
+      to {opacity: 1; transform: translateY(0);}
+    }
+
+    h2 {
+      font-size: 26px;
+      margin-bottom: 20px;
+      background: linear-gradient(45deg, #00ff9d, #00bfff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .input-group {
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    label {
+      font-size: 14px;
+      color: #ccc;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      margin-top: 6px;
+      border: none;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+      transition: 0.3s;
+    }
+
+    input:focus {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      background: linear-gradient(45deg, #00ff9d, #00bfff);
+      border: none;
+      border-radius: 10px;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      transform: scale(1.05);
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-top: 15px;
+      color: #00e0ff;
+      text-decoration: none;
+      font-size: 14px;
+    }
+
+    .back-link:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <h2>Volunteer Login</h2>
+
+    <form id="volunteerLoginForm" onsubmit="handleVolunteerLogin(event)">
+      <div class="input-group">
+        <label>Email</label>
+        <input type="email" id="volEmail" placeholder="Enter your email" required />
+      </div>
+
+      <div class="input-group">
+        <label>Password</label>
+        <input type="password" id="volPassword" placeholder="Enter your password" required />
+      </div>
+
+      <button type="submit" id="loginBtn">Login</button>
+      <div id="errorMsg" style="color: #ff6b6b; font-size: 13px; margin-top: 10px; display: none;"></div>
+      <a href="index.html" class="back-link">← Back to Home</a>
+    </form>
+  </div>
+
+  <script type="module">
+    import { volunteerLogin } from './script/firebase-volunteers.js';
+
+    window.handleVolunteerLogin = async function(event) {
+      event.preventDefault();
+      const email = document.getElementById('volEmail').value;
+      const password = document.getElementById('volPassword').value;
+      const loginBtn = document.getElementById('loginBtn');
+      const errorMsg = document.getElementById('errorMsg');
+
+      loginBtn.disabled = true;
+      loginBtn.textContent = 'Logging in...';
+      errorMsg.style.display = 'none';
+
+      try {
+        const result = await volunteerLogin(email, password);
+        if (result.success) {
+          localStorage.setItem('userRole', 'volunteer');
+          localStorage.setItem('volunteerEmail', email);
+          localStorage.setItem('volunteerId', result.userId);
+          window.location.href = 'volunteer-dashboard.html';
+        }
+      } catch (err) {
+        errorMsg.textContent = '❌ ' + err.message;
+        errorMsg.style.display = 'block';
+        loginBtn.disabled = false;
+        loginBtn.textContent = 'Login';
+      }
+    };
+  </script>
+  <script type="module" src="./script/lang.js"></script>
+
+</body>
+</html>

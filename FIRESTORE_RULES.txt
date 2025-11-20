@@ -1,0 +1,67 @@
+============================================================
+FIRESTORE SECURITY RULES
+============================================================
+
+COPY THE RULES BELOW AND PASTE THEM INTO YOUR FIREBASE CONSOLE:
+
+Rules URL: https://console.firebase.google.com/project/disaster-sem3/firestore/rules
+
+============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Allow anyone to read and write SOS alerts (for now - restrict later if needed)
+    match /sos_alerts/{document=**} {
+      allow read, write: if request.auth != null || true;
+    }
+
+    // Volunteers collection - allow authenticated reads/writes
+    match /volunteers/{document=**} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Tasks collection - allow authenticated reads/writes
+    match /tasks/{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
+
+============================================================
+STEPS TO UPDATE FIRESTORE RULES:
+============================================================
+
+1. Go to: https://console.firebase.google.com/
+2. Select project: "disaster-sem3"
+3. Left sidebar → Firestore Database
+4. Click "Rules" tab at the top
+5. DELETE ALL EXISTING RULES
+6. PASTE THE RULES ABOVE
+7. Click "Publish"
+
+============================================================
+RULES EXPLANATION:
+============================================================
+
+- sos_alerts: Anyone can read/write (unauthenticated + authenticated)
+  This allows users to send SOS alerts without login
+
+- volunteers: Only authenticated users can read/write
+  Admin creates volunteers, volunteers access their data
+
+- tasks: Only authenticated users can read/write
+  Admin assigns tasks, volunteers see/update their tasks
+
+============================================================
+SECURITY NOTE:
+============================================================
+
+These rules are PERMISSIVE for MVP testing. For production:
+- Restrict sos_alerts to authenticated only
+- Add role-based checks (admin vs volunteer)
+- Add user identity checks (can only read/write own data)
+
+For now, paste and publish as-is to unblock development.
+
+============================================================
